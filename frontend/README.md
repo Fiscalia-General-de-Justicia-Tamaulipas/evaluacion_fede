@@ -22,7 +22,7 @@ src/
   main.ts       Montaje de Vue y ruta pública de verificación
 ```
 
-La navegación existente de autenticación, catálogo, panel y módulos sigue coordinada por `App.vue`; Vue Router se usa para la ruta pública `/verificar/:folio`, que no requiere sesión. La sesión vive en `services/auth.ts`. Los módulos 2 y 3 comparten `ExamModuleView`; el módulo 1 conserva su flujo particular con material de apoyo.
+La navegación existente de catálogo, autenticación, panel y módulos sigue coordinada por `App.vue`; Vue Router se usa para la ruta pública `/verificar/:folio`, que no requiere sesión. La sesión vive en `services/auth.ts`. Los módulos 2 y 3 comparten `ExamModuleView`; el módulo 1 conserva su flujo particular con material de apoyo.
 
 ## Diseño y accesibilidad
 
@@ -36,14 +36,16 @@ La navegación existente de autenticación, catálogo, panel y módulos sigue co
 
 ## Flujos actuales
 
-1. Inicio de sesión: `POST /api/auth/login`, persistencia de token y usuario.
-2. Registro: carga de catálogos y envío a la ruta existente de registro.
-3. Panel: `GET /api/modules/status`, reintento ante fallo y entrada secuencial. Solo queda habilitado el siguiente módulo pendiente; acreditar uno lo bloquea y habilita el siguiente. Al acreditar el tercero, todos quedan bloqueados y no se pueden repetir.
-4. Evaluación: carga/recuperación, video obligatorio, inicio, guardado de respuesta y finalización.
-5. Resultado por módulo: acreditación con mínimo 70/100 y hasta tres intentos; no emite una constancia individual.
-6. Al aprobar los tres módulos, `POST /api/certificates/generate` crea o recupera el folio del curso. `pdf-lib` compone el PDF desde la plantilla institucional adjunta y `qrcode` añade el QR público. Solo se conserva la metadata de emisión; el PDF se vuelve a generar y descargar en cada solicitud.
-7. La ruta pública `/verificar/:folio` consulta `GET /api/certificates/verify/{folio}` sin autenticar y presenta validez, folio, fecha, curso y datos no sensibles del usuario.
-8. Cierre de sesión y expiración 401 limpian la sesión local.
+1. El catálogo es la primera vista, tanto para participantes nuevos como para quienes ya tienen sesión. El avance solo se consulta cuando hay una sesión activa.
+2. Al seleccionar «Inscribirse», se solicita iniciar sesión o crear una cuenta. Un inicio de sesión correcto, o un registro seguido de inicio de sesión automático, abre el panel con los tres módulos; al volver, el catálogo conserva la información del participante autenticado.
+3. Inicio de sesión: `POST /api/auth/login`, persistencia de token y usuario.
+4. Registro: carga de catálogos y envío a la ruta existente de registro; al completar el registro se inicia sesión con las credenciales recién creadas.
+5. Panel: `GET /api/modules/status`, reintento ante fallo y entrada secuencial. Solo queda habilitado el siguiente módulo pendiente; acreditar uno lo bloquea y habilita el siguiente. Al acreditar el tercero, todos quedan bloqueados y no se pueden repetir.
+6. Evaluación: carga/recuperación, video obligatorio, inicio, guardado de respuesta y finalización.
+7. Resultado por módulo: acreditación con mínimo 70/100 y hasta tres intentos; no emite una constancia individual.
+8. Al aprobar los tres módulos, `POST /api/certificates/generate` crea o recupera el folio del curso. `pdf-lib` compone el PDF desde la plantilla institucional adjunta y `qrcode` añade el QR público. Solo se conserva la metadata de emisión; el PDF se vuelve a generar y descargar en cada solicitud.
+9. La ruta pública `/verificar/:folio` consulta `GET /api/certificates/verify/{folio}` sin autenticar y presenta validez, folio, fecha, curso y datos no sensibles del usuario.
+10. Cierre de sesión y expiración 401 limpian la sesión local.
 
 Para bases de datos existentes, aplicar `alembic upgrade head` en el contenedor `api` para agregar los campos de folio y los índices únicos por folio/curso.
 

@@ -12,7 +12,7 @@ type ModuleStatus = {
 };
 
 const emit = defineEmits<{ (event: 'select-course'): void }>();
-const { apiFetch, fullName, logout } = useAuth();
+const { apiFetch, fullName, isAuthenticated, logout } = useAuth();
 const modules = ref<ModuleStatus[]>([]);
 const loading = ref(true);
 const error = ref('');
@@ -40,6 +40,12 @@ function closeStudyPlan() {
 }
 
 async function loadStatus() {
+  if (!isAuthenticated.value) {
+    modules.value = [];
+    loading.value = false;
+    return;
+  }
+
   loading.value = true;
   error.value = '';
   try {
@@ -54,17 +60,24 @@ async function loadStatus() {
   }
 }
 
-onMounted(loadStatus);
+onMounted(() => {
+  if (isAuthenticated.value) {
+    void loadStatus();
+  } else {
+    loading.value = false;
+  }
+});
 </script>
 
 <template>
   <div class="course-catalog-page relative isolate min-h-dvh overflow-x-clip bg-[var(--color-paper)] text-[var(--color-ink)]">
-  <InstitutionalHeader class="relative z-20" :show-logout="true" :participant-name="fullName" @logout="logout" />
+  <InstitutionalHeader class="relative z-20" :show-logout="isAuthenticated" :participant-name="fullName" @logout="logout" />
 
-    <main id="main-content" tabindex="-1" class="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+    <main id="main-content" tabindex="-1" class="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-4 lg:px-8">
       <header class="course-catalog-intro max-w-3xl">
         <h1 class="mt-3 text-3xl font-bold leading-tight tracking-tight text-[var(--color-brand-950)] sm:text-4xl">Capacitación institucional</h1>
-        <p class="mt-3 max-w-2xl text-base leading-7 text-[var(--color-muted)]">Hola, {{ fullName }}. Elige un curso para consultar sus módulos y continuar tu capacitación.</p>
+        <p v-if="isAuthenticated" class="mt-3 max-w-2xl text-base leading-7 text-[var(--color-muted)]">Hola, {{ fullName }}. Elige un curso para consultar sus módulos y continuar tu capacitación.</p>
+        <p v-else class="mt-3 max-w-2xl text-base leading-7 text-[var(--color-muted)]">Explora los cursos disponibles. Inscríbete para crear una cuenta o iniciar sesión y comenzar tu capacitación.</p>
       </header>
 
       <BaseAlert v-if="error" class="mt-6" variant="destructive" title="No se pudo consultar tu avance" :description="error">
@@ -73,7 +86,7 @@ onMounted(loadStatus);
         </template>
       </BaseAlert>
 
-      <section class="relative mt-8 sm:mt-10" aria-labelledby="courses-heading" :aria-busy="loading">
+      <section class="relative mt-4" aria-labelledby="courses-heading" :aria-busy="loading">
         <div class="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
           <div>
             <p class="text-xs font-bold uppercase tracking-[0.13em] text-[var(--color-muted)]">Formación profesional</p>
@@ -120,10 +133,10 @@ onMounted(loadStatus);
               <div class="mt-auto pt-7">
                 <div class="rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
                   <div class="flex items-center justify-between gap-3">
-                    <span class="text-xs font-semibold text-[var(--color-muted)]">{{ loading ? 'Consultando avance…' : `${completedModules(course)} de ${course.moduleIds.length} módulos acreditados` }}</span>
-                    <span class="shrink-0 text-sm font-bold tabular-nums text-[var(--color-brand-900)]">{{ loading ? '—' : `${courseProgress(course)}%` }}</span>
+                    <span class="text-xs font-semibold text-[var(--color-muted)]">{{ loading ? 'Consultando avance…' : isAuthenticated ? `${completedModules(course)} de ${course.moduleIds.length} módulos acreditados` : 'Inicia sesión para consultar tu avance' }}</span>
+                    <span class="shrink-0 text-sm font-bold tabular-nums text-[var(--color-brand-900)]">{{ loading || !isAuthenticated ? '—' : `${courseProgress(course)}%` }}</span>
                   </div>
-                  <div class="mt-3 h-2 overflow-hidden rounded-full bg-[var(--color-line)]" role="progressbar" :aria-label="`Avance de ${course.title}`" :aria-valuenow="loading ? 0 : courseProgress(course)" aria-valuemin="0" aria-valuemax="100">
+                  <div v-if="isAuthenticated" class="mt-3 h-2 overflow-hidden rounded-full bg-[var(--color-line)]" role="progressbar" :aria-label="`Avance de ${course.title}`" :aria-valuenow="loading ? 0 : courseProgress(course)" aria-valuemin="0" aria-valuemax="100">
                     <div class="course-progress__value h-full rounded-full bg-[var(--color-brand-900)]" :style="{ width: `${loading ? 0 : courseProgress(course)}%` }" />
                   </div>
                 </div>
@@ -136,7 +149,7 @@ onMounted(loadStatus);
                   Plan de estudio
                 </button>
                 <button type="button" class="course-card__action page-control page-press mt-5 inline-flex min-h-12 w-full items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--color-brand-700)] bg-[var(--color-surface)] px-4 py-3 text-sm font-semibold text-[var(--color-brand-900)] hover:bg-[var(--color-brand-100)]" @click="emit('select-course')">
-                  Entrar
+                  {{ isAuthenticated ? 'Entrar' : 'Inscribirse' }}
                   <ArrowRight :size="17" aria-hidden="true" />
                 </button>
               </div>

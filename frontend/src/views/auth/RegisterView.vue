@@ -45,11 +45,12 @@ type StateItem = {
 
 const emit = defineEmits<{
   (e: 'success'): void;
-  (e: 'go-login'): void;
+  (e: 'go-login', notice?: string): void;
 }>();
 
 const {
   register,
+  login,
 } = useAuth();
 
 const steps = [
@@ -446,12 +447,14 @@ async function onSubmit() {
   loading.value = true;
 
   try {
+    const email = form.value.email.trim();
+    const password = form.value.password;
     await register({
       first_name: form.value.first_name.trim(),
       paternal_surname: form.value.paternal_surname.trim(),
       maternal_surname: form.value.maternal_surname.trim(),
-      email: form.value.email.trim(),
-      password: form.value.password,
+      email,
+      password,
       curp: form.value.curp.trim().toUpperCase(),
 
       state_id: stateId,
@@ -484,6 +487,14 @@ async function onSubmit() {
 
       education_level_id: form.value.education_level_id,
     });
+
+    try {
+      await login(email, password);
+    } catch (cause: unknown) {
+      const detail = cause instanceof Error ? cause.message : 'Intenta iniciar sesión con tus datos.';
+      emit('go-login', `Tu cuenta se creó, pero no fue posible iniciar sesión: ${detail}`);
+      return;
+    }
 
     emit('success');
   } catch (e: any) {

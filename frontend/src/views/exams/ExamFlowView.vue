@@ -1636,7 +1636,7 @@ onUnmounted(() => {
                             </div>
                         </header>
 
-                        <main class="flex flex-1 flex-col items-center justify-center px-4 py-8 md:px-10 md:py-12">
+                        <main class="flex flex-1 flex-col items-center justify-center px-4 py-4 md:px-10 md:py-4">
                             <div class="mb-6 w-full max-w-6xl text-left md:mb-8">
                                 <p class="text-xl font-bold leading-tight md:text-3xl">
                                     Módulo 1: Generalidades del Derecho Electoral.

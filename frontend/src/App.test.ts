@@ -7,8 +7,8 @@ import { useAuth } from './services/auth';
 vi.mock('./views/auth/LoginView.vue', () => ({
   default: {
     props: ['notice'],
-    emits: ['go-register', 'go-forgot'],
-    template: '<div data-testid="login"><span>{{ notice }}</span><button @click="$emit(\'go-register\')">Registrarse</button></div>',
+    emits: ['success', 'go-register', 'go-forgot'],
+    template: '<div data-testid="login"><span>{{ notice }}</span><button @click="$emit(\'success\')">Iniciar sesión</button><button @click="$emit(\'go-register\')">Registrarse</button></div>',
   },
 }));
 
@@ -24,7 +24,7 @@ vi.mock('./views/auth/PasswordRecoveryView.vue', () => ({
 }));
 
 vi.mock('./views/courses/CourseCatalogView.vue', () => ({
-  default: { template: '<div data-testid="courses" />' },
+  default: { emits: ['select-course'], template: '<div data-testid="courses"><button @click="$emit(\'select-course\')">Inscribirse</button></div>' },
 }));
 
 vi.mock('./views/exams/ExamFlowView.vue', () => ({
@@ -32,7 +32,7 @@ vi.mock('./views/exams/ExamFlowView.vue', () => ({
 }));
 
 vi.mock('./views/modules/ModulePanelView.vue', () => ({
-  default: { template: '<div />' },
+  default: { emits: ['back-courses'], template: '<div data-testid="modules"><button @click="$emit(\'back-courses\')">Cursos disponibles</button></div>' },
 }));
 
 vi.mock('./views/exams/ExamModuleView.vue', () => ({
@@ -56,13 +56,12 @@ describe('App', () => {
     vi.unstubAllGlobals();
   });
 
-  it('limpia el aviso de registro al cerrar sesión', async () => {
+  it('muestra el catálogo primero, abre módulos al autenticarse y vuelve al catálogo con la sesión activa', async () => {
     const wrapper = mount(App);
-    await wrapper.find('[data-testid="login"] button').trigger('click');
-    await wrapper.find('[data-testid="register"] button').trigger('click');
-    expect(wrapper.find('[data-testid="login"]').text()).toContain(
-      'Tu registro se completó. Ahora puedes iniciar sesión.',
-    );
+    expect(wrapper.find('[data-testid="courses"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="login"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="courses"] button').trigger('click');
+    expect(wrapper.find('[data-testid="login"]').exists()).toBe(true);
 
     const user = {
       id: 1,
@@ -79,13 +78,18 @@ describe('App', () => {
     await useAuth().login(user.email, 'secret');
     await flushPromises();
     await nextTick();
+    await wrapper.find('[data-testid="login"] button').trigger('click');
+    await nextTick();
+    expect(wrapper.find('[data-testid="modules"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="modules"] button').trigger('click');
+    await nextTick();
     expect(wrapper.find('[data-testid="courses"]').exists()).toBe(true);
+    expect(useAuth().isAuthenticated.value).toBe(true);
 
     await useAuth().logout();
     await flushPromises();
     await nextTick();
-    expect(wrapper.find('[data-testid="login"]').text()).not.toContain(
-      'Tu registro se completó. Ahora puedes iniciar sesión.',
-    );
+    expect(wrapper.find('[data-testid="courses"]').exists()).toBe(true);
   });
 });
