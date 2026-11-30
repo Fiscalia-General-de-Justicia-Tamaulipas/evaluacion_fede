@@ -7,9 +7,10 @@ from html import escape
 import logging
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from secrets import SystemRandom, compare_digest, token_urlsafe
+from typing import Literal
 from urllib.parse import urlencode
 from urllib.request import Request as URLRequest, urlopen
 from urllib.error import URLError, HTTPError
@@ -40,12 +41,14 @@ from jose import JWTError, jwt
 
 from sqlalchemy import (
     Boolean,
+    case,
     DateTime,
     ForeignKey,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    func,
     create_engine,
     delete,
     inspect,
@@ -472,6 +475,20 @@ class User(Base):
         nullable=False,
     )
 
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="user",
+        server_default="user",
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default="1",
+    )
+
     token_version: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
@@ -611,6 +628,7 @@ class User(Base):
 
     evaluations: Mapped[list["Evaluation"]] = relationship(
         back_populates="user",
+        foreign_keys="Evaluation.user_id",
         cascade="all, delete-orphan",
     )
 
@@ -625,6 +643,27 @@ class User(Base):
             ]
             if part
         ).strip()
+
+
+class AdminAccessGrant(Base):
+    __tablename__ = "admin_access_grants"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    granted_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.current_timestamp(),
+    )
 
 
 class PasswordResetToken(Base):
@@ -764,6 +803,7 @@ class Evaluation(Base):
 
     user: Mapped["User"] = relationship(
         back_populates="evaluations",
+        foreign_keys=[user_id],
     )
 
     module_id: Mapped[int] = mapped_column(
@@ -842,6 +882,20 @@ class Evaluation(Base):
         nullable=True,
     )
 
+    voided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    voided_by: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "users.id",
+            name="fk_evaluations_voided_by_users",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+    )
+
 
 class Certificate(Base):
     __tablename__ = "certificates"
@@ -871,6 +925,11 @@ class Certificate(Base):
 
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     issued_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -880,6 +939,35 @@ class Certificate(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "course_key", name="uq_certificate_user_course"),
         UniqueConstraint("folio", name="uq_certificate_folio"),
+    )
+
+
+class AdminActionLog(Base):
+    __tablename__ = "admin_action_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    actor_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    target_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    evaluation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("evaluations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    module_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
     )
 
 
@@ -1950,6 +2038,49 @@ def ensure_evaluation_columns() -> None:
             )
 
 
+def ensure_admin_columns() -> None:
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        if "users" in inspector.get_table_names():
+            user_columns = {
+                column["name"] for column in inspector.get_columns("users")
+            }
+            if "role" not in user_columns:
+                connection.execute(text(
+                    "ALTER TABLE users ADD COLUMN role VARCHAR(20) "
+                    "NOT NULL DEFAULT 'user'"
+                ))
+            if "is_active" not in user_columns:
+                connection.execute(text(
+                    "ALTER TABLE users ADD COLUMN is_active BOOLEAN "
+                    "NOT NULL DEFAULT 1"
+                ))
+
+        if "evaluations" in inspector.get_table_names():
+            evaluation_columns = {
+                column["name"]
+                for column in inspector.get_columns("evaluations")
+            }
+            if "voided_at" not in evaluation_columns:
+                connection.execute(text(
+                    "ALTER TABLE evaluations ADD COLUMN voided_at DATETIME NULL"
+                ))
+            if "voided_by" not in evaluation_columns:
+                connection.execute(text(
+                    "ALTER TABLE evaluations ADD COLUMN voided_by INT NULL"
+                ))
+
+        if "certificates" in inspector.get_table_names():
+            certificate_columns = {
+                column["name"]
+                for column in inspector.get_columns("certificates")
+            }
+            if "revoked_at" not in certificate_columns:
+                connection.execute(text(
+                    "ALTER TABLE certificates ADD COLUMN revoked_at DATETIME NULL"
+                ))
+
+
 def get_evaluation_question_order(
     db: Session,
     evaluation: Evaluation,
@@ -2157,6 +2288,8 @@ def initialize_database() -> None:
     ensure_user_foreign_keys()
 
     ensure_evaluation_columns()
+
+    ensure_admin_columns()
 
     ensure_answer_unique_constraint()
 
@@ -2465,6 +2598,12 @@ def get_current_user(
             detail="Sesión revocada.",
         )
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=401,
+            detail="La cuenta está desactivada.",
+        )
+
     return user
 
 
@@ -2586,6 +2725,8 @@ class UserOut(BaseModel):
     maternal_surname: str
     email: str
     curp: str
+    role: str = "user"
+    is_active: bool = True
 
     municipality: MunicipalityOut | None = None
 
@@ -3146,6 +3287,12 @@ def login(
             detail="Credenciales incorrectas.",
         )
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=401,
+            detail="Credenciales incorrectas.",
+        )
+
     clear_auth_failures(db, "login-ip", ip)
     clear_auth_failures(db, "login-email", email)
 
@@ -3245,6 +3392,7 @@ def _module_statuses_for_user(db: Session, user_id: int) -> list[dict]:
             select(Evaluation).where(
                 Evaluation.user_id == user_id,
                 Evaluation.module_id == module_id,
+                Evaluation.voided_at.is_(None),
                 Evaluation.completed_at.is_not(None),
             ).order_by(Evaluation.completed_at.desc())
         ).all()
@@ -3252,6 +3400,7 @@ def _module_statuses_for_user(db: Session, user_id: int) -> list[dict]:
             select(Evaluation.id).where(
                 Evaluation.user_id == user_id,
                 Evaluation.module_id == module_id,
+                Evaluation.voided_at.is_(None),
                 Evaluation.completed_at.is_(None),
             ).limit(1)
         ) is not None
@@ -3311,6 +3460,14 @@ def _require_available_module(db: Session, user_id: int, module_id: int) -> None
         )
 
 
+def _require_active_evaluation(evaluation: Evaluation) -> None:
+    if evaluation.voided_at is not None:
+        raise HTTPException(
+            status_code=410,
+            detail="Esta evaluación fue invalidada por administración.",
+        )
+
+
 @app.get("/api/modules/status")
 def get_modules_status(
     db: Session = Depends(get_db),
@@ -3334,6 +3491,7 @@ def _passing_course_evaluations(db: Session, user_id: int) -> dict[int, Evaluati
         .where(
             Evaluation.user_id == user_id,
             Evaluation.module_id.in_(COURSE_MODULE_IDS),
+            Evaluation.voided_at.is_(None),
             Evaluation.completed_at.is_not(None),
         )
         .order_by(Evaluation.completed_at.desc())
@@ -3398,6 +3556,14 @@ def generate_certificate(
                 raise
         else:
             db.refresh(certificate)
+    elif certificate.revoked_at is not None:
+        issued_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        certificate.folio = f"FEDE-{issued_at.year}-{uuid4().hex.upper()}"
+        certificate.user_name = current_user.full_name
+        certificate.issued_at = issued_at
+        certificate.revoked_at = None
+        db.commit()
+        db.refresh(certificate)
 
     return _certificate_issue_data(certificate)
 
@@ -3416,7 +3582,11 @@ def verify_certificate(
                 Certificate.folio.endswith(f"-{folio.upper()}")
             )
         )
-    if not certificate or certificate.course_key != COURSE_KEY:
+    if (
+        not certificate
+        or certificate.course_key != COURSE_KEY
+        or certificate.revoked_at is not None
+    ):
         return {"valid": False, "message": "La constancia no es válida."}
 
     user = db.get(User, certificate.user_id)
@@ -3465,6 +3635,7 @@ def get_current_evaluation(
             Evaluation.user_id ==
             current_user.id,
             Evaluation.module_id == module_id,
+            Evaluation.voided_at.is_(None),
 
             Evaluation.completed_at.is_(None),
         )
@@ -3479,6 +3650,7 @@ def get_current_evaluation(
             .where(
                 Evaluation.user_id == current_user.id,
                 Evaluation.module_id == module_id,
+                Evaluation.voided_at.is_(None),
                 Evaluation.completed_at.is_not(None),
             )
             .order_by(Evaluation.completed_at.desc())
@@ -3504,6 +3676,7 @@ def get_current_evaluation(
                     select(text("COUNT(*)")).select_from(Evaluation).where(
                         Evaluation.user_id == current_user.id,
                         Evaluation.module_id == module_id,
+                        Evaluation.voided_at.is_(None),
                         Evaluation.completed_at.is_not(None),
                     )
                 ) or 0)),
@@ -3595,6 +3768,7 @@ def start_evaluation(
             Evaluation.user_id ==
             current_user.id,
             Evaluation.module_id == module_id,
+            Evaluation.voided_at.is_(None),
 
             Evaluation.completed_at.is_(None),
         )
@@ -3709,6 +3883,7 @@ def start_evaluation(
         .where(
             Evaluation.user_id == current_user.id,
             Evaluation.module_id == module_id,
+            Evaluation.voided_at.is_(None),
             Evaluation.completed_at.is_not(None),
         )
     )
@@ -3719,6 +3894,7 @@ def start_evaluation(
         .where(
             Evaluation.user_id == current_user.id,
             Evaluation.module_id == module_id,
+            Evaluation.voided_at.is_(None),
             Evaluation.completed_at.is_not(None),
         )
     ).all()
@@ -3832,6 +4008,7 @@ def mark_video_completed(
             detail="No tienes acceso a esta evaluación.",
         )
 
+    _require_active_evaluation(evaluation)
     _require_available_module(db, current_user.id, evaluation.module_id)
 
     if evaluation.completed_at:
@@ -3918,6 +4095,7 @@ def save_answer(
             detail="No tienes acceso a esta evaluación.",
         )
 
+    _require_active_evaluation(evaluation)
     _require_available_module(db, current_user.id, evaluation.module_id)
 
     if evaluation.completed_at:
@@ -4076,6 +4254,7 @@ def save_evaluation_progress(
             detail="No tienes acceso a esta evaluación.",
         )
 
+    _require_active_evaluation(evaluation)
     _require_available_module(db, current_user.id, evaluation.module_id)
 
     if evaluation.completed_at:
@@ -4149,6 +4328,7 @@ def finish_evaluation(
             detail="No tienes acceso a esta evaluación.",
         )
 
+    _require_active_evaluation(evaluation)
     _require_available_module(db, current_user.id, evaluation.module_id)
 
     if not evaluation.video_completed:
@@ -4275,4 +4455,721 @@ def finish_evaluation(
             evaluation.attempt_number,
         "passed":
             score >= PASSING_SCORE,
+    }
+
+
+# ============================================================
+# ADMINISTRATIVE CONSOLE
+# ============================================================
+
+class AdminCreateIn(BaseModel):
+    first_name: str = Field(min_length=1, max_length=100)
+    paternal_surname: str = Field(min_length=1, max_length=100)
+    maternal_surname: str = Field(min_length=1, max_length=100)
+    email: EmailStr
+    curp: str = Field(min_length=18, max_length=18, pattern=r"^[A-Za-z0-9]{18}$")
+    password: str = Field(min_length=12, max_length=255)
+
+
+class AdminUserUpdateIn(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    paternal_surname: str | None = Field(default=None, min_length=1, max_length=100)
+    maternal_surname: str | None = Field(default=None, min_length=1, max_length=100)
+    email: EmailStr | None = None
+    curp: str | None = Field(default=None, min_length=18, max_length=18, pattern=r"^[A-Za-z0-9]{18}$")
+    password: str | None = Field(default=None, min_length=12, max_length=255)
+    role: Literal["user", "admin"] | None = None
+    is_active: bool | None = None
+    confirm: Literal[True] | None = None
+    reason: str | None = Field(
+        default=None,
+        min_length=5,
+        max_length=500,
+        pattern=r"\S",
+    )
+
+
+class AdminActionConfirmIn(BaseModel):
+    confirm: Literal[True]
+    reason: str = Field(min_length=5, max_length=500, pattern=r"\S")
+
+
+def require_admin(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    grant = db.get(AdminAccessGrant, current_user.id)
+    if current_user.role != "admin" or grant is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere una cuenta de administrador.",
+        )
+    return current_user
+
+
+def _record_admin_action(
+    db: Session,
+    actor: User,
+    action: str,
+    *,
+    target_user_id: int | None = None,
+    evaluation_id: int | None = None,
+    module_id: int | None = None,
+    details: dict | None = None,
+) -> AdminActionLog:
+    record = AdminActionLog(
+        actor_user_id=actor.id,
+        target_user_id=target_user_id,
+        evaluation_id=evaluation_id,
+        module_id=module_id,
+        action=action,
+        details=json.dumps(details or {}, ensure_ascii=False),
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    db.add(record)
+    return record
+
+
+def _admin_user_data(user: User, *, is_admin: bool | None = None) -> dict:
+    municipality = user.municipality_other or (
+        user.municipality.name if user.municipality else None
+    )
+    return {
+        "id": user.id,
+        "first_name": user.first_name,
+        "paternal_surname": user.paternal_surname,
+        "maternal_surname": user.maternal_surname,
+        "full_name": user.full_name,
+        "email": user.email,
+        "role": (
+            "admin" if is_admin else "user"
+        ) if is_admin is not None else user.role,
+        "is_active": user.is_active,
+        "created_at": user.created_at,
+        "occupation": user.occupation_other or (
+            user.occupation.name if user.occupation else None
+        ),
+        "sector": user.sector.name if user.sector else None,
+        "municipality": municipality,
+        "municipality_state": user.municipality_other_state or (
+            user.municipality.state.name
+            if user.municipality and user.municipality.state
+            else None
+        ),
+    }
+
+
+@app.get("/api/admin/access")
+def admin_access_check(
+    admin: User = Depends(require_admin),
+):
+    return {"is_admin": True}
+
+
+@app.get("/api/admin/users")
+def admin_list_users(
+    q: str = "",
+    role: Literal["all", "admin", "user"] = "all",
+    active: Literal["all", "active", "inactive"] = "all",
+    page: int = 1,
+    page_size: int = 20,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    if page < 1 or page_size < 1 or page_size > 100:
+        raise HTTPException(status_code=422, detail="Paginación fuera de rango.")
+
+    admin_status = (
+        (User.role == "admin")
+        & AdminAccessGrant.user_id.is_not(None)
+    )
+    query = select(User, admin_status).outerjoin(
+        AdminAccessGrant,
+        AdminAccessGrant.user_id == User.id,
+    )
+    count_query = select(func.count(User.id)).outerjoin(
+        AdminAccessGrant,
+        AdminAccessGrant.user_id == User.id,
+    )
+    if role != "all":
+        role_criteria = admin_status if role == "admin" else ~admin_status
+        query = query.where(role_criteria)
+        count_query = count_query.where(role_criteria)
+    if active != "all":
+        is_active = active == "active"
+        query = query.where(User.is_active.is_(is_active))
+        count_query = count_query.where(User.is_active.is_(is_active))
+
+    search = q.strip().casefold()
+    if search:
+        pattern = f"%{search}%"
+        criteria = (
+            func.lower(User.first_name).like(pattern)
+            | func.lower(User.paternal_surname).like(pattern)
+            | func.lower(User.maternal_surname).like(pattern)
+            | func.lower(User.email).like(pattern)
+        )
+        query = query.where(criteria)
+        count_query = count_query.where(criteria)
+
+    total = int(db.scalar(count_query) or 0)
+    users = db.execute(
+        query.order_by(User.created_at.desc(), User.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "users": [
+            _admin_user_data(user, is_admin=is_admin)
+            for user, is_admin in users
+        ],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+    }
+
+
+@app.post("/api/admin/users", status_code=201)
+def admin_create_user(
+    data: AdminCreateIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    user = User(
+        first_name=data.first_name.strip(),
+        paternal_surname=data.paternal_surname.strip(),
+        maternal_surname=data.maternal_surname.strip(),
+        email=str(data.email).strip().lower(),
+        curp=data.curp.strip().upper(),
+        hashed_password=hash_password(data.password),
+        role="admin",
+        is_active=True,
+    )
+    db.add(user)
+    try:
+        db.flush()
+        db.add(AdminAccessGrant(
+            user_id=user.id,
+            granted_by=admin.id,
+            granted_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        ))
+        _record_admin_action(
+            db,
+            admin,
+            "admin_created",
+            target_user_id=user.id,
+            details={"role": "admin"},
+        )
+        db.commit()
+        db.refresh(user)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="El correo o la CURP ya pertenece a una cuenta.",
+        )
+    return _admin_user_data(user, is_admin=True)
+
+
+@app.patch("/api/admin/users/{user_id}")
+def admin_update_user(
+    user_id: int,
+    data: AdminUserUpdateIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    updates = data.model_dump(exclude_unset=True)
+    confirm = updates.pop("confirm", None)
+    reason = updates.pop("reason", None)
+    if not updates:
+        raise HTTPException(status_code=422, detail="Indica al menos un campo para actualizar.")
+    if any(value is None for value in updates.values()):
+        raise HTTPException(status_code=422, detail="Los campos enviados no pueden ser nulos.")
+
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    next_role = updates.get("role", target.role)
+    next_active = updates.get("is_active", target.is_active)
+    access_grant = db.get(AdminAccessGrant, target.id)
+    target_is_admin = target.role == "admin" and access_grant is not None
+    requested_is_admin = next_role == "admin"
+    sensitive_change = (
+        requested_is_admin != target_is_admin
+        or next_active != target.is_active
+        or "password" in updates
+    )
+    if sensitive_change and (confirm is not True or not (reason or "").strip()):
+        raise HTTPException(
+            status_code=422,
+            detail="Confirma el cambio y especifica el motivo.",
+        )
+    if target.id == admin.id and (next_role != "admin" or not next_active):
+        raise HTTPException(
+            status_code=409,
+            detail="No puedes cambiar tu propio rol ni desactivar tu cuenta.",
+        )
+
+    if target_is_admin and target.is_active and (
+        not requested_is_admin or not next_active
+    ):
+        active_admins = db.scalars(
+            select(User.id)
+            .join(AdminAccessGrant, AdminAccessGrant.user_id == User.id)
+            .where(
+                User.role == "admin",
+                User.is_active.is_(True),
+            ).with_for_update()
+        ).all()
+        if len(active_admins) <= 1:
+            raise HTTPException(
+                status_code=409,
+                detail="No se puede desactivar o degradar al último administrador activo.",
+            )
+
+    changed_fields: list[str] = []
+    invalidate_sessions = (
+        ("role" in updates and updates["role"] != target.role)
+        or ("is_active" in updates and updates["is_active"] != target.is_active)
+    )
+    for field in ("first_name", "paternal_surname", "maternal_surname", "email", "curp", "role", "is_active"):
+        if field in updates:
+            value = updates[field]
+            if field == "email":
+                value = str(value).strip().lower()
+            elif field == "curp":
+                value = value.strip().upper()
+            elif field in ("first_name", "paternal_surname", "maternal_surname"):
+                value = value.strip()
+            setattr(target, field, value)
+            changed_fields.append(field)
+    if "password" in updates:
+        target.hashed_password = hash_password(updates["password"])
+        invalidate_sessions = True
+        changed_fields.append("password")
+    if requested_is_admin and access_grant is None:
+        db.add(AdminAccessGrant(
+            user_id=target.id,
+            granted_by=admin.id,
+            granted_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        ))
+        changed_fields.append("admin_access_grant")
+    elif not requested_is_admin and access_grant is not None:
+        db.delete(access_grant)
+        changed_fields.append("admin_access_grant")
+    if invalidate_sessions:
+        target.token_version += 1
+
+    try:
+        _record_admin_action(
+            db,
+            admin,
+            "user_updated",
+            target_user_id=target.id,
+            details={
+                "fields": changed_fields,
+                "reason": reason.strip() if reason and sensitive_change else None,
+            },
+        )
+        db.commit()
+        db.refresh(target)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="El correo o la CURP ya pertenece a otra cuenta.",
+        )
+    return _admin_user_data(target, is_admin=requested_is_admin)
+
+
+@app.post("/api/admin/users/{user_id}/modules/{module_id}/reset-attempts")
+def admin_reset_attempts(
+    user_id: int,
+    module_id: int,
+    data: AdminActionConfirmIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    if module_id not in COURSE_MODULE_IDS:
+        raise HTTPException(status_code=400, detail="Módulo no válido.")
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    evaluations = db.scalars(
+        select(Evaluation).where(
+            Evaluation.user_id == user_id,
+            Evaluation.module_id == module_id,
+            Evaluation.voided_at.is_(None),
+        )
+    ).all()
+    if not evaluations:
+        raise HTTPException(
+            status_code=409,
+            detail="El usuario no tiene intentos que puedan restablecerse para este módulo.",
+        )
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    for evaluation in evaluations:
+        evaluation.voided_at = now
+        evaluation.voided_by = admin.id
+        evaluation.active_attempt_key = None
+        evaluation.video_session_nonce = None
+        evaluation.video_started_at = None
+
+    certificate = db.scalar(
+        select(Certificate).where(
+            Certificate.user_id == user_id,
+            Certificate.course_key == COURSE_KEY,
+            Certificate.revoked_at.is_(None),
+        )
+    )
+    if certificate:
+        certificate.revoked_at = now
+
+    _record_admin_action(
+        db,
+        admin,
+        "attempts_reset",
+        target_user_id=user_id,
+        module_id=module_id,
+        details={
+            "attempts_invalidated": len(evaluations),
+            "reason": data.reason.strip(),
+            "certificate_revoked": certificate is not None,
+        },
+    )
+    db.commit()
+    return {
+        "success": True,
+        "invalidated_attempts": len(evaluations),
+        "certificate_revoked": certificate is not None,
+    }
+
+
+@app.post("/api/admin/users/{user_id}/certificate/reissue")
+def admin_reissue_certificate(
+    user_id: int,
+    data: AdminActionConfirmIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    passing_evaluations = _passing_course_evaluations(db, target.id)
+    if set(passing_evaluations) != set(COURSE_MODULE_IDS):
+        raise HTTPException(
+            status_code=409,
+            detail="El usuario debe acreditar los tres módulos antes de reemitir la constancia.",
+        )
+
+    certificate = db.scalar(
+        select(Certificate).where(
+            Certificate.user_id == target.id,
+            Certificate.course_key == COURSE_KEY,
+        )
+    )
+    previous_folio = certificate.folio if certificate else None
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if certificate:
+        certificate.folio = f"FEDE-{now.year}-{uuid4().hex.upper()}"
+        certificate.user_name = target.full_name
+        certificate.issued_at = now
+        certificate.revoked_at = None
+    else:
+        certificate = Certificate(
+            user_id=target.id,
+            course_key=COURSE_KEY,
+            folio=f"FEDE-{now.year}-{uuid4().hex.upper()}",
+            user_name=target.full_name,
+            issued_at=now,
+        )
+        db.add(certificate)
+
+    db.flush()
+    _record_admin_action(
+        db,
+        admin,
+        "certificate_reissued",
+        target_user_id=target.id,
+        details={
+            "previous_folio": previous_folio,
+            "folio": certificate.folio,
+            "reason": data.reason.strip(),
+        },
+    )
+    db.commit()
+    db.refresh(certificate)
+    return _certificate_issue_data(certificate)
+
+
+@app.get("/api/admin/evaluations")
+def admin_list_evaluations(
+    module_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    status: Literal["all", "completed", "in_progress", "voided"] = "all",
+    q: str = "",
+    page: int = 1,
+    page_size: int = 20,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    if page < 1 or page_size < 1 or page_size > 100:
+        raise HTTPException(status_code=422, detail="Paginación fuera de rango.")
+    if module_id is not None and module_id not in COURSE_MODULE_IDS:
+        raise HTTPException(status_code=400, detail="Módulo no válido.")
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status_code=400, detail="El rango de fechas no es válido.")
+
+    query = select(Evaluation, User).join(User, User.id == Evaluation.user_id)
+    count_query = select(func.count(Evaluation.id)).join(User, User.id == Evaluation.user_id)
+    if module_id is not None:
+        query = query.where(Evaluation.module_id == module_id)
+        count_query = count_query.where(Evaluation.module_id == module_id)
+    if status == "voided":
+        criteria = Evaluation.voided_at.is_not(None)
+    elif status == "completed":
+        criteria = Evaluation.voided_at.is_(None) & Evaluation.completed_at.is_not(None)
+    elif status == "in_progress":
+        criteria = Evaluation.voided_at.is_(None) & Evaluation.completed_at.is_(None)
+    else:
+        criteria = None
+    if criteria is not None:
+        query = query.where(criteria)
+        count_query = count_query.where(criteria)
+    if date_from:
+        query = query.where(Evaluation.started_at >= datetime.combine(date_from, datetime.min.time()))
+        count_query = count_query.where(Evaluation.started_at >= datetime.combine(date_from, datetime.min.time()))
+    if date_to:
+        date_limit = datetime.combine(date_to + timedelta(days=1), datetime.min.time())
+        query = query.where(Evaluation.started_at < date_limit)
+        count_query = count_query.where(Evaluation.started_at < date_limit)
+    search = q.strip().casefold()
+    if search:
+        pattern = f"%{search}%"
+        criteria = (
+            func.lower(User.first_name).like(pattern)
+            | func.lower(User.paternal_surname).like(pattern)
+            | func.lower(User.maternal_surname).like(pattern)
+            | func.lower(User.email).like(pattern)
+        )
+        query = query.where(criteria)
+        count_query = count_query.where(criteria)
+
+    total = int(db.scalar(count_query) or 0)
+    rows = db.execute(
+        query.order_by(Evaluation.started_at.desc(), Evaluation.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    module_names = {
+        1: "Generalidades del Derecho Electoral",
+        2: "Análisis de los Delitos Electorales",
+        3: "Integración de la Carpeta de Investigación",
+    }
+    results = []
+    for evaluation, user in rows:
+        answer_rows = db.execute(
+            select(Answer, Question, Option)
+            .join(Question, Question.id == Answer.question_id)
+            .join(Option, Option.id == Answer.option_id)
+            .where(Answer.evaluation_id == evaluation.id)
+            .order_by(Question.number)
+        ).all()
+        results.append({
+            "id": evaluation.id,
+            "user_id": user.id,
+            "user_name": user.full_name,
+            "email": user.email,
+            "module_id": evaluation.module_id,
+            "module_name": module_names.get(evaluation.module_id, "Módulo"),
+            "attempt_number": evaluation.attempt_number,
+            "status": (
+                "voided" if evaluation.voided_at
+                else "completed" if evaluation.completed_at
+                else "in_progress"
+            ),
+            "started_at": evaluation.started_at,
+            "completed_at": evaluation.completed_at,
+            "score": evaluation_percentage(evaluation),
+            "answers": [
+                {
+                    "question_number": question.number,
+                    "question": question.text,
+                    "selected_letter": option.letter,
+                    "selected_text": option.text,
+                    "is_correct": answer.is_correct,
+                }
+                for answer, question, option in answer_rows
+            ],
+        })
+    return {"evaluations": results, "page": page, "page_size": page_size, "total": total}
+
+
+@app.get("/api/admin/stats")
+def admin_statistics(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    total_users = int(db.scalar(select(func.count(User.id))) or 0)
+    active_users = int(db.scalar(
+        select(func.count(User.id)).where(User.is_active.is_(True))
+    ) or 0)
+    admin_users = int(db.scalar(
+        select(func.count(User.id))
+        .join(AdminAccessGrant, AdminAccessGrant.user_id == User.id)
+        .where(
+            User.role == "admin",
+            User.is_active.is_(True),
+        )
+    ) or 0)
+    total_certificates = int(db.scalar(
+        select(func.count(Certificate.id)).where(Certificate.revoked_at.is_(None))
+    ) or 0)
+
+    score_expr = case(
+        (
+            Evaluation.correct_answers.is_not(None)
+            & (Evaluation.total_questions > 0),
+            Evaluation.correct_answers * 100.0 / Evaluation.total_questions,
+        ),
+        else_=Evaluation.score,
+    )
+    module_rows = db.execute(
+        select(
+            Evaluation.module_id,
+            func.count(Evaluation.id),
+            func.sum(case((Evaluation.completed_at.is_not(None), 1), else_=0)),
+            func.sum(case((score_expr >= PASSING_SCORE, 1), else_=0)),
+            func.avg(case((Evaluation.completed_at.is_not(None), score_expr), else_=None)),
+        )
+        .where(Evaluation.voided_at.is_(None))
+        .group_by(Evaluation.module_id)
+    ).all()
+    modules_by_id = {
+        row[0]: {
+            "module_id": row[0],
+            "started": int(row[1] or 0),
+            "completed": int(row[2] or 0),
+            "passed": int(row[3] or 0),
+            "average_score": round(float(row[4]), 1) if row[4] is not None else 0,
+        }
+        for row in module_rows
+    }
+    module_labels = {
+        1: "Generalidades del Derecho Electoral",
+        2: "Análisis de los Delitos Electorales",
+        3: "Integración de la Carpeta de Investigación",
+    }
+    modules = [
+        {
+            **modules_by_id.get(module_id, {
+                "module_id": module_id,
+                "started": 0,
+                "completed": 0,
+                "passed": 0,
+                "average_score": 0,
+            }),
+            "name": module_labels[module_id],
+        }
+        for module_id in COURSE_MODULE_IDS
+    ]
+    passed_evaluations = sum(module["passed"] for module in modules)
+    completed_evaluations = sum(module["completed"] for module in modules)
+
+    today = datetime.now(timezone.utc).date()
+    first_day = today - timedelta(days=29)
+    daily_rows = db.execute(
+        select(func.date(Evaluation.completed_at), func.count(Evaluation.id))
+        .where(
+            Evaluation.voided_at.is_(None),
+            Evaluation.completed_at.is_not(None),
+            Evaluation.completed_at >= datetime.combine(first_day, datetime.min.time()),
+        )
+        .group_by(func.date(Evaluation.completed_at))
+    ).all()
+    daily_counts = {str(day): int(count) for day, count in daily_rows}
+    trend = [
+        {"date": (first_day + timedelta(days=offset)).isoformat(),
+         "completed": daily_counts.get((first_day + timedelta(days=offset)).isoformat(), 0)}
+        for offset in range(30)
+    ]
+
+    sector_rows = db.execute(
+        select(Sector.name, func.count(User.id))
+        .outerjoin(User, User.sector_id == Sector.id)
+        .group_by(Sector.name)
+        .order_by(func.count(User.id).desc(), Sector.name)
+        .limit(8)
+    ).all()
+    sector_distribution = [
+        {"name": name or "Sin sector", "users": int(count or 0)}
+        for name, count in sector_rows
+    ]
+    return {
+        "kpis": {
+            "users": total_users,
+            "active_users": active_users,
+            "active_admins": admin_users,
+            "evaluations": sum(module["started"] for module in modules),
+            "completed_evaluations": sum(module["completed"] for module in modules),
+            "certificates": total_certificates,
+        },
+        "outcomes": {
+            "passed": passed_evaluations,
+            "not_passed": max(0, completed_evaluations - passed_evaluations),
+        },
+        "modules": modules,
+        "completion_trend": trend,
+        "sector_distribution": sector_distribution,
+        "interpretation": {
+            "modules": "Las barras comparan evaluaciones iniciadas y concluidas por módulo; el promedio refleja las calificaciones de evaluaciones finalizadas.",
+            "trend": "La línea muestra cuántas evaluaciones se finalizaron cada día durante los últimos 30 días.",
+            "sectors": "La distribución compara las cuentas registradas por sector institucional; solo muestra los ocho sectores con más usuarios.",
+        },
+    }
+
+
+@app.get("/api/admin/audit-logs")
+def admin_audit_logs(
+    target_user_id: int | None = None,
+    page: int = 1,
+    page_size: int = 25,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    if page < 1 or page_size < 1 or page_size > 100:
+        raise HTTPException(status_code=422, detail="Paginación fuera de rango.")
+    query = select(AdminActionLog)
+    count_query = select(func.count(AdminActionLog.id))
+    if target_user_id is not None:
+        query = query.where(AdminActionLog.target_user_id == target_user_id)
+        count_query = count_query.where(AdminActionLog.target_user_id == target_user_id)
+    total = int(db.scalar(count_query) or 0)
+    rows = db.scalars(
+        query.order_by(AdminActionLog.created_at.desc(), AdminActionLog.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "logs": [
+            {
+                "id": item.id,
+                "actor_user_id": item.actor_user_id,
+                "target_user_id": item.target_user_id,
+                "evaluation_id": item.evaluation_id,
+                "module_id": item.module_id,
+                "action": item.action,
+                "details": json.loads(item.details or "{}"),
+                "created_at": item.created_at,
+            }
+            for item in rows
+        ],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
     }
