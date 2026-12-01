@@ -80,6 +80,8 @@ PASSWORD_RESET_EXPIRE_MINUTES=30
 
 El token de correo permanece únicamente en el backend. Los enlaces de recuperación vencen según `PASSWORD_RESET_EXPIRE_MINUTES` (30 minutos por defecto) y se pueden usar una sola vez.
 
+El mismo servicio de correo envía un código de seis dígitos durante el registro. La cuenta no puede iniciar sesión ni acceder a los módulos hasta que el código se confirme; vence en 10 minutos y se puede solicitar otro después de 60 segundos. La tabla de verificación se crea automáticamente al iniciar la API.
+
 ## Frontend
 
 La documentación de estructura, diseño, flujos, ejecución y pruebas del cliente está en [`frontend/README.md`](frontend/README.md). Los videos por módulo están en `frontend/public/curso-modulo1.mp4`, `curso-modulo2.mp4` y `curso-modulo3.mp4`.

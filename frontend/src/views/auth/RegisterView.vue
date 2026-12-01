@@ -50,7 +50,8 @@ const emit = defineEmits<{
 
 const {
   register,
-  login,
+  verifyEmail,
+  resendVerificationCode,
 } = useAuth();
 
 const steps = [
@@ -107,12 +108,17 @@ const educationLevels = ref<CatalogItem[]>([]);
 const loading = ref(false);
 const loadingCatalogs = ref(true);
 const loadingMunicipalities = ref(false);
+const awaitingVerification = ref(false);
+const verificationCode = ref('');
+const verificationNotice = ref('');
+const resendingCode = ref(false);
 const error = ref('');
 const municipalityError = ref('');
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
 
 const curpInputRef = ref<HTMLInputElement | null>(null);
+const verificationHeadingRef = ref<HTMLElement | null>(null);
 
 const selectedState = computed(() =>
   states.value.find((state) => state.id === form.value.state_id)
@@ -448,13 +454,12 @@ async function onSubmit() {
 
   try {
     const email = form.value.email.trim();
-    const password = form.value.password;
     await register({
       first_name: form.value.first_name.trim(),
       paternal_surname: form.value.paternal_surname.trim(),
       maternal_surname: form.value.maternal_surname.trim(),
       email,
-      password,
+      password: form.value.password,
       curp: form.value.curp.trim().toUpperCase(),
 
       state_id: stateId,
@@ -488,15 +493,10 @@ async function onSubmit() {
       education_level_id: form.value.education_level_id,
     });
 
-    try {
-      await login(email, password);
-    } catch (cause: unknown) {
-      const detail = cause instanceof Error ? cause.message : 'Intenta iniciar sesión con tus datos.';
-      emit('go-login', `Tu cuenta se creó, pero no fue posible iniciar sesión: ${detail}`);
-      return;
-    }
-
-    emit('success');
+    awaitingVerification.value = true;
+    verificationNotice.value = `Enviamos un código de verificación a ${email}.`;
+    await nextTick();
+    verificationHeadingRef.value?.focus();
   } catch (e: any) {
     error.value =
       e?.message ||
@@ -504,6 +504,52 @@ async function onSubmit() {
   } finally {
     loading.value = false;
   }
+}
+
+async function onVerifyEmail() {
+  if (loading.value) return;
+  error.value = '';
+  if (!/^\d{6}$/.test(verificationCode.value)) {
+    error.value = 'Ingresa el código de 6 dígitos que recibiste por correo.';
+    return;
+  }
+
+  loading.value = true;
+  try {
+    await verifyEmail(form.value.email.trim(), verificationCode.value);
+    emit('success');
+  } catch (e: unknown) {
+    error.value = e instanceof Error
+      ? e.message
+      : 'No se pudo verificar el correo electrónico.';
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function onResendVerificationCode() {
+  if (resendingCode.value || loading.value) return;
+  error.value = '';
+  resendingCode.value = true;
+  try {
+    const result = await resendVerificationCode(form.value.email.trim());
+    verificationNotice.value = result.message;
+  } catch (e: unknown) {
+    error.value = e instanceof Error
+      ? e.message
+      : 'No se pudo reenviar el código.';
+  } finally {
+    resendingCode.value = false;
+  }
+}
+
+async function changeVerificationEmail() {
+  if (loading.value || resendingCode.value) return;
+  awaitingVerification.value = false;
+  verificationCode.value = '';
+  verificationNotice.value = '';
+  currentStep.value = 1;
+  await focusCurrentStep();
 }
 </script>
 
@@ -613,9 +659,90 @@ async function onSubmit() {
         >
           <form
             class="registration-form p-5 sm:p-6 lg:p-6"
-            @submit.prevent="onSubmit"
+            @submit.prevent="awaitingVerification ? onVerifyEmail() : onSubmit()"
             novalidate
           >
+            <section
+              v-if="awaitingVerification"
+              aria-labelledby="verification-heading"
+              class="py-5"
+            >
+              <div class="mb-6 flex items-start gap-4">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f1f1f0] text-[#555554]">
+                  <BadgeCheck :size="19" stroke-width="1.8" />
+                </div>
+                <div>
+                  <h2
+                    ref="verificationHeadingRef"
+                    id="verification-heading"
+                    tabindex="-1"
+                    class="text-lg font-bold text-[#363635] outline-none focus-visible:ring-2 focus-visible:ring-[#878787]"
+                  >
+                    Verifica tu correo electrónico
+                  </h2>
+                  <p class="mt-1 text-xs leading-5 text-[#777776]">
+                    {{ verificationNotice }}
+                  </p>
+                </div>
+              </div>
+
+              <label class="block">
+                <span class="mb-2 block text-[13px] font-semibold text-[#454544]">
+                  Código de verificación
+                </span>
+                <input
+                  v-model="verificationCode"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  required
+                  placeholder="000000"
+                  :disabled="loading"
+                  @input="verificationCode = verificationCode.replace(/\D/g, '').slice(0, 6); clearError()"
+                  class="h-[56px] w-full rounded-2xl border border-[#e4e4e3] bg-[#fafafa] px-4 text-center text-xl font-bold tracking-[0.35em] text-[#292928] outline-none transition-colors placeholder:text-[#b8b8b7] focus:border-[#4a4a49] focus:bg-white focus:ring-4 focus:ring-black/[0.035] disabled:opacity-50"
+                />
+              </label>
+
+              <BaseAlert
+                v-if="error"
+                class="mt-5"
+                variant="destructive"
+                title="No se pudo verificar el correo"
+                :description="error"
+              />
+
+              <button
+                type="submit"
+                :disabled="loading || verificationCode.length !== 6"
+                class="page-control page-press mt-6 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#292928] text-sm font-semibold text-white shadow-[0_10px_25px_rgba(41,41,40,0.16)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#1f1f1e] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Loader2 v-if="loading" :size="18" class="animate-spin" aria-hidden="true" />
+                <ShieldCheck v-else :size="18" aria-hidden="true" />
+                <span>{{ loading ? 'Verificando…' : 'Verificar y continuar' }}</span>
+              </button>
+
+              <div class="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-xs">
+                <button
+                  type="button"
+                  :disabled="resendingCode || loading"
+                  @click="onResendVerificationCode"
+                  class="page-control page-press rounded-lg px-2 py-2 font-semibold text-[#575756] underline underline-offset-2 disabled:opacity-50"
+                >
+                  {{ resendingCode ? 'Enviando…' : 'Reenviar código' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="loading || resendingCode"
+                  @click="changeVerificationEmail"
+                  class="page-control page-press rounded-lg px-2 py-2 font-semibold text-[#777776] underline underline-offset-2 disabled:opacity-50"
+                >
+                  Cambiar correo electrónico
+                </button>
+              </div>
+            </section>
+
+            <template v-else>
             <div class="mb-4">
               <div class="mb-3 flex items-center justify-between gap-3" role="status" aria-live="polite">
                 <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#999998]">
@@ -1425,6 +1552,7 @@ async function onSubmit() {
                 Tu información se mantiene protegida.
               </span>
             </div>
+            </template>
           </form>
         </div>
       </div>

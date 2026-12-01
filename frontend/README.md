@@ -37,9 +37,9 @@ La navegación existente de catálogo, autenticación, panel y módulos sigue co
 ## Flujos actuales
 
 1. El catálogo es la primera vista, tanto para participantes nuevos como para quienes ya tienen sesión. El avance solo se consulta cuando hay una sesión activa.
-2. Al seleccionar «Inscribirse», se solicita iniciar sesión o crear una cuenta. Un inicio de sesión correcto, o un registro seguido de inicio de sesión automático, abre el panel con los tres módulos; al volver, el catálogo conserva la información del participante autenticado.
+2. Al seleccionar «Inscribirse», se solicita iniciar sesión o crear una cuenta. Un inicio de sesión correcto abre el panel con los tres módulos. El registro envía un código de seis dígitos al correo: solo al confirmarlo se inicia sesión automáticamente y se abre el panel; al volver, el catálogo conserva la información del participante autenticado.
 3. Inicio de sesión: `POST /api/auth/login`, persistencia de token y usuario.
-4. Registro: carga de catálogos y envío a la ruta existente de registro; al completar el registro se inicia sesión con las credenciales recién creadas.
+4. Registro: carga de catálogos, envío a la ruta de registro y verificación del correo con el código recibido antes de iniciar sesión automáticamente.
 5. Panel: `GET /api/modules/status`, reintento ante fallo y entrada secuencial. Solo queda habilitado el siguiente módulo pendiente; acreditar uno lo bloquea y habilita el siguiente. Al acreditar el tercero, todos quedan bloqueados y no se pueden repetir.
 6. Evaluación: carga/recuperación, video obligatorio, inicio, guardado de respuesta y finalización.
 7. Resultado por módulo: acreditación con mínimo 70/100 y hasta tres intentos; no emite una constancia individual.

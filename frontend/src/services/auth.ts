@@ -163,7 +163,40 @@ async function register(payload: RegisterPayload) {
     throw new Error(extractErrorMessage(data, 'No se pudo completar el registro.'));
   }
 
+  return data as { message: string };
+}
+
+async function verifyEmail(email: string, code: string) {
+  const response = await fetch(`${API}/api/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code }),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(extractErrorMessage(data, 'No se pudo verificar el correo electrónico.'));
+  }
+
+  persist(data.access_token, data.user);
   return data.user as AuthUser;
+}
+
+async function resendVerificationCode(email: string) {
+  const response = await fetch(`${API}/api/auth/verification/resend`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(extractErrorMessage(data, 'No se pudo reenviar el código.'));
+  }
+
+  return data as { message: string };
 }
 
 async function requestPasswordReset(email: string) {
@@ -219,6 +252,8 @@ export function useAuth() {
     fullName,
     login,
     register,
+    verifyEmail,
+    resendVerificationCode,
     requestPasswordReset,
     resetPassword,
     logout,

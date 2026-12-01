@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import hmac
 import re
 from html import escape
 import logging
@@ -639,6 +640,21 @@ class PasswordResetToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, index=True)
+
+
+class EmailVerificationCode(Base):
+    __tablename__ = "email_verification_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, index=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(), nullable=True)
 
 
 class AuthSecurityState(Base):
@@ -2579,6 +2595,15 @@ class PasswordResetConfirmIn(BaseModel):
     new_password: str = Field(min_length=8, max_length=255)
 
 
+class EmailVerificationIn(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class EmailVerificationResendIn(BaseModel):
+    email: EmailStr
+
+
 class UserOut(BaseModel):
     id: int
     first_name: str
@@ -2617,6 +2642,10 @@ class UserOut(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+
+class RegistrationStartedOut(BaseModel):
+    message: str
 
 
 class TokenOut(BaseModel):
@@ -2793,7 +2822,7 @@ def get_education_levels(
 
 @app.post(
     "/api/auth/register",
-    response_model=UserOut,
+    response_model=RegistrationStartedOut,
 )
 def register(
     data: RegisterIn,
@@ -2812,6 +2841,34 @@ def register(
     )
 
     if existing_email:
+        pending_verification = db.scalar(
+            select(EmailVerificationCode).where(
+                EmailVerificationCode.user_id == existing_email.id,
+                EmailVerificationCode.verified_at.is_(None),
+            )
+        )
+        if pending_verification:
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            if pending_verification.created_at > now - timedelta(seconds=60):
+                return {
+                    "message": "Ya enviamos un código de verificación. Revisa tu correo electrónico."
+                }
+
+            code = f"{SystemRandom().randrange(1_000_000):06d}"
+            pending_verification.code_hash = hash_email_verification_code(code)
+            pending_verification.created_at = now
+            pending_verification.expires_at = now + timedelta(minutes=10)
+            if not send_registration_verification_email(email, code):
+                db.rollback()
+                raise HTTPException(
+                    status_code=503,
+                    detail="No fue posible enviar el código de verificación. Inténtalo nuevamente.",
+                )
+            db.commit()
+            return {
+                "message": "Te enviamos un código de verificación a tu correo electrónico."
+            }
+
         raise HTTPException(
             status_code=409,
             detail="El correo ya está registrado.",
@@ -2969,16 +3026,187 @@ def register(
         education_level_id=data.education_level_id,
     )
 
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    code = f"{SystemRandom().randrange(1_000_000):06d}"
     db.add(user)
+    db.flush()
+    verification = EmailVerificationCode(
+        user_id=user.id,
+        code_hash=hash_email_verification_code(code),
+        created_at=now,
+        expires_at=now + timedelta(minutes=10),
+    )
+    db.add(verification)
     db.commit()
     db.refresh(user)
 
-    return user
+    if not send_registration_verification_email(email, code):
+        db.delete(verification)
+        db.delete(user)
+        db.commit()
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible enviar el código de verificación. Inténtalo nuevamente.",
+        )
+
+    return {"message": "Te enviamos un código de verificación a tu correo electrónico."}
 
 
 # ============================================================
 # AUTH LOGIN
 # ============================================================
+
+def send_registration_verification_email(recipient: str, code: str) -> bool:
+    if not MAIL_HOST or not MAIL_JWT or not MAIL_FROM_ADDRESS:
+        logging.error("Faltan variables de entorno para enviar códigos de verificación.")
+        return False
+
+    body = {
+        "from": MAIL_FROM_ADDRESS,
+        "to": recipient,
+        "email": recipient,
+        "subject": "Verifica tu correo electrónico",
+        "message": f"""<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:32px 16px;background-color:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#292928;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e4e4e3;border-radius:16px;">
+      <tr>
+        <td style="padding:36px 32px;text-align:center;">
+          <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#292928;">Verifica tu correo electrónico</h1>
+          <p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:#575756;">Ingresa este código en la plataforma para completar tu registro:</p>
+          <p style="margin:0;padding:16px;border-radius:10px;background-color:#f5f5f4;font-size:32px;font-weight:bold;letter-spacing:8px;color:#292928;">{code}</p>
+          <p style="margin:24px 0 0;font-size:13px;line-height:1.7;color:#777776;">El código vence en 10 minutos. Si no solicitaste este registro, puedes ignorar este mensaje.</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>""",
+    }
+    request = URLRequest(
+        MAIL_HOST,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json; charset=utf-8",
+            "Authorization": f"Bearer {MAIL_JWT}",
+        },
+        method="POST",
+    )
+
+    try:
+        with urlopen(request, timeout=15) as response:
+            if 200 <= response.status < 300:
+                return True
+            logging.error("El servicio de correo respondió con HTTP %s.", response.status)
+    except HTTPError as exc:
+        logging.error("El servicio de correo respondió con HTTP %s.", exc.code)
+    except (URLError, TimeoutError, OSError):
+        logging.exception("No se pudo conectar con el servicio de correo.")
+    return False
+
+
+def hash_email_verification_code(code: str) -> str:
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        code.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+@app.post("/api/auth/verify-email", response_model=TokenOut)
+def verify_email(
+    data: EmailVerificationIn,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    email = str(data.email).strip().lower()
+    ip = auth_client_ip(request)
+    check_auth_security(db, "email-verification-ip", ip)
+    check_auth_security(db, "email-verification-email", email)
+    user = db.scalar(select(User).where(User.email == email))
+    verification = db.scalar(
+        select(EmailVerificationCode)
+        .where(
+            EmailVerificationCode.user_id == User.id,
+            User.email == email,
+            EmailVerificationCode.verified_at.is_(None),
+        )
+    )
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    if (
+        not user
+        or not verification
+        or not verification.code_hash
+        or verification.expires_at <= now
+    ):
+        record_auth_failure(db, "email-verification-ip", ip)
+        record_auth_failure(db, "email-verification-email", email)
+        raise HTTPException(
+            status_code=400,
+            detail="El código es inválido o venció. Solicita uno nuevo.",
+        )
+
+    code_hash = hash_email_verification_code(data.code)
+    if not compare_digest(verification.code_hash, code_hash):
+        record_auth_failure(db, "email-verification-ip", ip)
+        record_auth_failure(db, "email-verification-email", email)
+        raise HTTPException(status_code=400, detail="El código ingresado es incorrecto.")
+
+    verification.code_hash = None
+    verification.verified_at = now
+    clear_auth_failures(db, "email-verification-ip", ip)
+    clear_auth_failures(db, "email-verification-email", email)
+    db.commit()
+
+    return {
+        "access_token": create_access_token(user),
+        "token_type": "bearer",
+        "user": user,
+    }
+
+
+@app.post("/api/auth/verification/resend")
+def resend_email_verification(
+    data: EmailVerificationResendIn,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    email = str(data.email).strip().lower()
+    ip = auth_client_ip(request)
+    check_auth_security(db, "email-verification-resend-ip", ip)
+    user = db.scalar(select(User).where(User.email == email))
+    verification = db.scalar(
+        select(EmailVerificationCode).where(
+            EmailVerificationCode.user_id == User.id,
+            User.email == email,
+            EmailVerificationCode.verified_at.is_(None),
+        )
+    )
+
+    if user and verification:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        if verification.created_at > now - timedelta(seconds=60):
+            raise HTTPException(
+                status_code=429,
+                detail="Espera un minuto antes de solicitar otro código.",
+            )
+
+        code = f"{SystemRandom().randrange(1_000_000):06d}"
+        verification.code_hash = hash_email_verification_code(code)
+        verification.created_at = now
+        verification.expires_at = now + timedelta(minutes=10)
+        if not send_registration_verification_email(email, code):
+            db.rollback()
+            raise HTTPException(
+                status_code=503,
+                detail="No fue posible enviar el código de verificación. Inténtalo nuevamente.",
+            )
+        db.commit()
+
+    return {
+        "message": "Si hay un registro pendiente para este correo, recibirás un nuevo código."
+    }
+
 
 def send_password_reset_email(recipient: str, reset_url: str) -> bool:
     if not MAIL_HOST or not MAIL_JWT or not MAIL_FROM_ADDRESS:
@@ -3144,6 +3372,18 @@ def login(
         raise HTTPException(
             status_code=401,
             detail="Credenciales incorrectas.",
+        )
+
+    pending_verification = db.scalar(
+        select(EmailVerificationCode.id).where(
+            EmailVerificationCode.user_id == user.id,
+            EmailVerificationCode.verified_at.is_(None),
+        )
+    )
+    if pending_verification:
+        raise HTTPException(
+            status_code=403,
+            detail="Verifica tu correo electrónico antes de iniciar sesión.",
         )
 
     clear_auth_failures(db, "login-ip", ip)

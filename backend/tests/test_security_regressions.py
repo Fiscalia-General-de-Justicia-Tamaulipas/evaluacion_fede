@@ -634,6 +634,137 @@ class ValidationAndConcurrencyTests(unittest.TestCase):
             )
 
 
+class EmailVerificationTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite+pysqlite:///:memory:")
+        main.Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+
+    def tearDown(self):
+        self.engine.dispose()
+
+    def test_registration_requires_email_verification_before_login(self):
+        sent_codes = []
+        request = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
+
+        with self.Session() as db:
+            state = main.State(name="Tamaulipas")
+            db.add(state)
+            db.flush()
+            municipality = main.Municipality(
+                name="Victoria",
+                state_id=state.id,
+                is_other=False,
+            )
+            db.add(municipality)
+            db.commit()
+
+            data = main.RegisterIn(
+                first_name="Ana",
+                paternal_surname="López",
+                maternal_surname="Ríos",
+                email="ana@example.org",
+                password="Password123",
+                curp="ABCD1234EFGH5678IJ",
+                state_id=state.id,
+                municipality_id=municipality.id,
+            )
+
+            with patch.object(
+                main,
+                "send_registration_verification_email",
+                side_effect=lambda _recipient, code: sent_codes.append(code) or True,
+            ):
+                response = main.register(data, db)
+
+            self.assertIn("código de verificación", response["message"])
+            user = db.scalar(
+                select(main.User).where(main.User.email == "ana@example.org")
+            )
+            verification = db.scalar(
+                select(main.EmailVerificationCode).where(
+                    main.EmailVerificationCode.user_id == user.id
+                )
+            )
+            self.assertIsNotNone(verification)
+            self.assertNotEqual(verification.code_hash, sent_codes[0])
+
+            with self.assertRaises(main.HTTPException) as raised:
+                main.login(
+                    main.LoginIn(email="ana@example.org", password="Password123"),
+                    request,
+                    db,
+                )
+            self.assertEqual(raised.exception.status_code, 403)
+
+            wrong_code = f"{(int(sent_codes[0]) + 1) % 1_000_000:06d}"
+            with self.assertRaises(main.HTTPException) as raised:
+                main.verify_email(
+                    main.EmailVerificationIn(
+                        email="ana@example.org",
+                        code=wrong_code,
+                    ),
+                    request,
+                    db,
+                )
+            self.assertEqual(raised.exception.status_code, 400)
+
+            with patch.object(main, "create_access_token", return_value="verified-token"):
+                result = main.verify_email(
+                    main.EmailVerificationIn(
+                        email="ana@example.org",
+                        code=sent_codes[0],
+                    ),
+                    request,
+                    db,
+                )
+
+            self.assertEqual(result["access_token"], "verified-token")
+            self.assertIsNotNone(verification.verified_at)
+
+            with patch.object(main, "create_access_token", return_value="login-token"):
+                login_result = main.login(
+                    main.LoginIn(email="ana@example.org", password="Password123"),
+                    request,
+                    db,
+                )
+            self.assertEqual(login_result["access_token"], "login-token")
+
+    def test_expired_email_verification_code_is_rejected(self):
+        request = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
+        with self.Session() as db:
+            user = main.User(
+                first_name="Ana",
+                paternal_surname="López",
+                maternal_surname="Ríos",
+                email="ana@example.org",
+                curp="ABCD1234EFGH5678IJ",
+                hashed_password=main.hash_password("Password123"),
+            )
+            db.add(user)
+            db.flush()
+            db.add(
+                main.EmailVerificationCode(
+                    user_id=user.id,
+                    code_hash=main.hash_email_verification_code("123456"),
+                    created_at=main.datetime.now(main.timezone.utc).replace(tzinfo=None)
+                    - main.timedelta(minutes=11),
+                    expires_at=main.datetime.now(main.timezone.utc).replace(tzinfo=None)
+                    - main.timedelta(minutes=1),
+                )
+            )
+            db.commit()
+
+            with self.assertRaises(main.HTTPException) as raised:
+                main.verify_email(
+                    main.EmailVerificationIn(email="ana@example.org", code="123456"),
+                    request,
+                    db,
+                )
+
+            self.assertEqual(raised.exception.status_code, 400)
+
+
 class EvaluationScoreTests(unittest.TestCase):
     def test_ten_percent_is_not_converted_to_full_credit(self):
         self.assertEqual(main.score_percentage(10), 10)
