@@ -25,6 +25,10 @@ VITE_API_URL=http://localhost:8004/api
 
 `VITE_API_URL` debe incluir el prefijo `/api`. `CORS_ORIGINS` debe incluir la URL desde la que se abre el frontend.
 
+> **Si la página se abre desde otra computadora**, `localhost` no sirve. El navegador de quien visita la página es el que llama a la API, y para él `localhost` es su propio equipo. Usa la IP o el dominio del servidor:
+> `VITE_API_URL=http://<ip-del-servidor>:8004/api` y `CORS_ORIGINS=http://<ip-del-servidor>:5174`.
+> Sin backend, el sitio se navega, pero la evaluación no carga: las preguntas vienen de `GET /api/questions`. Para comprobar que la API responde, abre `http://<ip-del-servidor>:8004/api/health`; debe devolver `{"status":"ok"}`.
+
 ## Arranque con Docker
 
 ```bash
@@ -67,24 +71,35 @@ frontend/src/
   router.ts              Rutas y protecciones (identificación, video completo)
   style.css              Tokens de identidad (grises, tipografía) y utilidades
   components/            Encabezado, barra móvil, reproductor, tarjetas…
-  views/                 Inicio, Ingresar, Contenido temático, Módulos, Video, Evaluación, Registro
+  views/                 Inicio, Cursos, Ingresar, Contenido temático, Módulos, Video, Evaluación, Registro
 ```
 
-Los tokens están en el bloque `@theme` de `frontend/src/style.css`. El diseño es monocromático, en escala de grises:
+Los tokens están en el bloque `@theme` de `frontend/src/style.css` y siguen el manual de identidad de la FGJ:
 
-| Token | Uso |
+| Manual | Valor | Token | Uso |
+|---|---|---|---|
+| Gris puro 80 % | `#575756` | `fgj-80` = `ink-900` | Franja superior, portadas de curso, botones, barras de avance, pie |
+| Gris puro 60 % | `#878787` | `fgj-60` = `ink-400` | Íconos, numerales, detalles (es el gris del logotipo) |
+| Gris puro 20 % | `#dadada` | `fgj-20` = `ink-200` | Líneas y bordes |
+
+Los demás pasos de `ink-*` son intermedios para que el texto cumpla el contraste WCAG AA. `#878787` sobre blanco da 3.6:1, así que el texto pequeño usa `ink-500` (`#737373`) o más oscuro. Títulos: Source Serif 4. Texto: Public Sans.
+
+El fondo de triángulos del manual está en `frontend/public/facetas-claras.svg` (para bloques en gris 80 %) y `facetas-grises.svg` (para fondos claros), con las utilidades `bg-facets` y `bg-facets-gray`. No hay colores de acento: el estado de un módulo se distingue por relleno, no por color.
+
+Otras utilidades: `btn-primary`, `btn-outline`, `btn-ghost`, `btn-light`, `btn-outline-light`, `card`, `kicker`, `tag`, `section-title` y `logo-invert`. El escudo de los logotipos se usa como marca de agua (`components/SealMark.vue`).
+
+### Uno o varios cursos
+
+Todo se genera desde `frontend/src/data/catalog.ts`; agregar un curso no requiere tocar las vistas.
+
+| Cursos | Qué cambia |
 |---|---|
-| `ink-50` … `ink-200` | Fondos suaves, líneas y bordes finos |
-| `ink-300` … `ink-600` | Texto secundario, numeración, etiquetas (`ink-600` es el gris de los logotipos) |
-| `ink-700` … `ink-950` | Texto principal, botones, bloques en carbón (portada, encabezados de curso, pie) |
-| `paper` | Fondo blanco cálido de secciones alternas y documentos |
-| `font-serif` / `font-sans` | Source Serif 4 para títulos y cifras; Public Sans para el texto |
+| 1 | El menú lleva directo a «Contenido temático» y «Módulos». La portada muestra la ficha del curso y el inicio su temario completo. |
+| 2 | El menú cambia a «Inicio · Cursos». Los cursos se muestran como fichas amplias. |
+| 3 o más | El inicio muestra los 3 primeros en cuadrícula, la «Oferta vigente» y «Áreas de formación», y enlaza al catálogo `/cursos`. |
+| 4 o más | El catálogo agrega búsqueda (sin distinguir acentos); el filtro por área aparece en cuanto hay 2 áreas. |
 
-No se usan colores de acento: el estado de un módulo se distingue por relleno (contorno → sólido), no por color. Así la plataforma no se asocia con ningún partido político.
-
-Utilidades propias (en el mismo archivo): `btn-primary`, `btn-outline`, `btn-ghost`, `btn-light`, `btn-outline-light`, `card`, `kicker` (etiqueta en versalitas), `tag` (fundamento legal), `section-title`, `bg-hatch` (trama de los bloques oscuros) y `logo-invert`.
-
-El escudo de los logotipos se usa como marca de agua (`components/SealMark.vue`). Para usar una foto institucional como portada del curso, colócala en `frontend/public/` y asígnala en `cover` dentro de `frontend/src/data/catalog.ts`; se muestra en escala de grises.
+Para usar una foto como portada de un curso, colócala en `frontend/public/` y asígnala en `cover`; se muestra en escala de grises.
 
 ## Video
 Reemplaza `frontend/public/curso-modulo1.mp4` por el video institucional real conservando el nombre, o cambia `video.src` del módulo en `frontend/src/data/catalog.ts`. Usa MP4 con H.264 + AAC para que se reproduzca en todos los navegadores, incluido iPhone.

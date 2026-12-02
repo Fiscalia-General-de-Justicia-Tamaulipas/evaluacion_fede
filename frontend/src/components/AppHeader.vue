@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { computed, ref } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ChevronDown, LogOut } from '@lucide/vue';
 import { useSession } from '../lib/store';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
+import { singleCourse } from '../data/catalog';
 
 defineProps<{ focus?: boolean }>();
 
 const session = useSession();
 const router = useRouter();
+const route = useRoute();
 const { course } = useCurrentCourse();
+// Con varios cursos, «Contenido temático» y «Módulos» solo aparecen dentro de un curso.
+const showCourseLinks = computed(() => singleCourse || !!route.params.courseId);
 const menuOpen = ref(false);
 
 function signOut() {
@@ -20,13 +24,13 @@ function signOut() {
 
 const link =
   'relative flex h-full items-center text-[13px] font-semibold tracking-[0.08em] text-ink-500 uppercase transition hover:text-ink-950';
-const active = '!text-ink-950 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-ink-950';
+const active = '!text-ink-950 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-ink-900';
 </script>
 
 <template>
   <div class="contents print:hidden">
     <!-- Franja institucional -->
-    <div v-if="!focus" class="bg-ink-900 text-white/70">
+    <div v-if="!focus" class="bg-ink-900 text-white/85">
       <div class="mx-auto flex h-8 max-w-7xl items-center justify-between gap-4 px-4 text-[11px] tracking-[0.14em] uppercase sm:px-6">
         <span class="truncate"><span class="sm:hidden">FGJ Tamaulipas · Capacitación</span><span class="hidden sm:inline">Fiscalía General de Justicia del Estado de Tamaulipas</span></span>
         <span class="hidden shrink-0 md:block">Capacitación institucional</span>
@@ -43,8 +47,11 @@ const active = '!text-ink-950 after:absolute after:inset-x-0 after:bottom-0 afte
 
         <nav v-if="!focus" class="ml-auto hidden h-full items-center gap-8 md:flex" aria-label="Principal">
           <RouterLink to="/" :class="link" :exact-active-class="active">Inicio</RouterLink>
-          <RouterLink :to="{ name: 'course', params: { courseId: course.id } }" :class="link" :exact-active-class="active">Contenido temático</RouterLink>
-          <RouterLink :to="{ name: 'modules', params: { courseId: course.id } }" :class="link" :exact-active-class="active">Módulos</RouterLink>
+          <RouterLink v-if="!singleCourse" :to="{ name: 'catalog' }" :class="link" :exact-active-class="active">Cursos</RouterLink>
+          <template v-if="showCourseLinks">
+            <RouterLink :to="{ name: 'course', params: { courseId: course.id } }" :class="link" :exact-active-class="active">Contenido temático</RouterLink>
+            <RouterLink :to="{ name: 'modules', params: { courseId: course.id } }" :class="link" :exact-active-class="active">Módulos</RouterLink>
+          </template>
         </nav>
 
         <div class="ml-auto flex items-center md:ml-0">

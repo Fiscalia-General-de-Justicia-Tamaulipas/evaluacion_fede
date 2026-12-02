@@ -12,7 +12,7 @@ const light: Record<ModuleStatus, string> = {
   concluido: 'border-ink-900 bg-ink-900 text-white',
 };
 const onDark: Record<ModuleStatus, string> = {
-  nuevo: 'border-white/30 text-white/70',
+  nuevo: 'border-white/30 text-white/85',
   'en-curso': 'border-white text-white',
   'listo-para-evaluar': 'border-white bg-white text-ink-950',
   evaluando: 'border-white text-white',

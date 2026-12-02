@@ -20,7 +20,7 @@ const duration = useVideoDuration(props.module.video.src);
     <RouterLink :to="action.to" class="block" tabindex="-1" aria-hidden="true">
       <CourseCover :cover="course.cover" class="flex aspect-[16/7] flex-col justify-between p-6">
         <div class="flex items-center justify-between">
-          <span class="kicker !text-white/60">Módulo {{ roman(module.number) }}</span>
+          <span class="kicker !text-white/80">Módulo {{ roman(module.number) }}</span>
           <StatusChip :status="status" dark />
         </div>
         <span class="grid size-12 place-items-center rounded-full border border-white/50 text-white transition group-hover:bg-white group-hover:text-ink-950">

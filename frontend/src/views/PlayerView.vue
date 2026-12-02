@@ -50,14 +50,14 @@ const shortcuts = [
 <template>
   <div>
     <!-- Sala de proyección -->
-    <section class="bg-ink-950">
+    <section class="bg-ink-900">
       <div class="mx-auto max-w-7xl sm:px-6 sm:pt-6 sm:pb-8">
-        <nav class="hidden flex-wrap items-center gap-1.5 pb-5 text-xs tracking-wide text-white/45 sm:flex" aria-label="Migas de pan">
+        <nav class="hidden flex-wrap items-center gap-1.5 pb-5 text-xs tracking-wide text-white/70 sm:flex" aria-label="Migas de pan">
           <RouterLink to="/" class="hover:text-white">Inicio</RouterLink>
           <ChevronRight :size="13" />
           <RouterLink :to="{ name: 'modules', params: { courseId: course.id } }" class="hover:text-white">{{ course.shortTitle }}</RouterLink>
           <ChevronRight :size="13" />
-          <span class="text-white/75">Módulo {{ roman(mod.number) }}</span>
+          <span class="text-white/90">Módulo {{ roman(mod.number) }}</span>
         </nav>
         <VideoPlayer
           :src="mod.video.src"
@@ -81,7 +81,7 @@ const shortcuts = [
 
         <div class="card">
           <div class="border-b border-ink-200 bg-ink-900 px-6 py-4">
-            <p class="kicker !text-white/70">Contenido del módulo</p>
+            <p class="kicker !text-white/85">Contenido del módulo</p>
           </div>
           <div class="px-6 pt-5">
             <div class="flex justify-between text-xs font-semibold tracking-wider text-ink-500 uppercase">
@@ -114,7 +114,7 @@ const shortcuts = [
                 <Check v-if="progress.completedAt" :size="18" class="text-ink-900" />
                 <ArrowRight v-else :size="16" class="text-ink-500" />
               </RouterLink>
-              <div v-else class="flex items-center gap-4 px-6 py-4 text-ink-400">
+              <div v-else class="flex items-center gap-4 px-6 py-4 text-ink-500">
                 <ClipboardList :size="20" :stroke-width="1.6" />
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-semibold">2. Evaluación</p>
@@ -157,7 +157,7 @@ const shortcuts = [
             role="tab"
             :aria-selected="tab === t.id"
             class="relative text-[13px] font-semibold tracking-[0.08em] uppercase transition"
-            :class="tab === t.id ? 'text-ink-950 after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-ink-950' : 'text-ink-400 hover:text-ink-800'"
+            :class="tab === t.id ? 'text-ink-950 after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-ink-900' : 'text-ink-500 hover:text-ink-950'"
             @click="tab = t.id"
           >
             {{ t.label }}

@@ -44,20 +44,20 @@ const currentStep = computed(() => steps.value.findIndex((s) => !s.done));
         <aside>
           <div v-reveal="80" class="card">
             <div class="border-b border-ink-200 bg-ink-900 px-6 py-4">
-              <p class="kicker !text-white/70">Ruta de acreditación · Módulo {{ roman(active.number) }}</p>
+              <p class="kicker !text-white/85">Ruta de acreditación · Módulo {{ roman(active.number) }}</p>
             </div>
             <ol class="p-6">
               <li v-for="(s, i) in steps" :key="s.title" class="relative flex gap-4 pb-6 last:pb-0">
                 <span v-if="i < steps.length - 1" class="absolute top-9 bottom-0 left-[15px] w-px" :class="s.done ? 'bg-ink-900' : 'bg-ink-200'" />
                 <span
                   class="relative z-10 grid size-8 shrink-0 place-items-center border text-xs font-semibold"
-                  :class="s.done ? 'border-ink-900 bg-ink-900 text-white' : i === currentStep ? 'border-ink-900 bg-white text-ink-900 ring-4 ring-ink-100' : 'border-ink-200 bg-white text-ink-400'"
+                  :class="s.done ? 'border-ink-900 bg-ink-900 text-white' : i === currentStep ? 'border-ink-900 bg-white text-ink-900 ring-4 ring-ink-100' : 'border-ink-200 bg-white text-ink-500'"
                 >
                   <Check v-if="s.done" :size="15" :stroke-width="2.5" />
                   <template v-else>{{ i + 1 }}</template>
                 </span>
                 <div class="min-w-0 pt-1">
-                  <p class="font-semibold" :class="s.done || i === currentStep ? 'text-ink-950' : 'text-ink-400'">{{ s.title }}</p>
+                  <p class="font-semibold" :class="s.done || i === currentStep ? 'text-ink-950' : 'text-ink-500'">{{ s.title }}</p>
                   <p class="truncate text-sm text-ink-500">{{ s.detail }}</p>
                 </div>
               </li>

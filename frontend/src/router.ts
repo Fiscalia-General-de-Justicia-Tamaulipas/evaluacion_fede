@@ -17,6 +17,7 @@ const router = createRouter({
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
     { path: '/', name: 'home', component: () => import('./views/HomeView.vue'), meta: { title: 'Inicio' } },
+    { path: '/cursos', name: 'catalog', component: () => import('./views/CatalogView.vue'), meta: { title: 'Cursos' } },
     { path: '/ingresar', name: 'login', component: () => import('./views/LoginView.vue'), meta: { title: 'Ingresar' } },
     {
       path: '/curso/:courseId',

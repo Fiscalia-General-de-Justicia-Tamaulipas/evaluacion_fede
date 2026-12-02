@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
-import type { Course } from '../data/catalog';
+import { catalog, type Course } from '../data/catalog';
 import { moduleKey, useSession } from '../lib/store';
 
 /** Avance agregado del curso y el siguiente paso para continuarlo. */
@@ -29,4 +29,15 @@ export function useCourseProgress(course: Ref<Course>) {
   });
 
   return { percent, completed, started, next };
+}
+
+/** Primer curso iniciado y sin concluir: sirve para «continuar donde te quedaste». */
+export function useActiveCourse() {
+  const session = useSession();
+  return computed(() =>
+    catalog.find((c) => {
+      const statuses = c.modules.map((m) => session.status(moduleKey(c.id, m.id)));
+      return statuses.some((s) => s !== 'nuevo') && statuses.some((s) => s !== 'concluido');
+    }),
+  );
 }

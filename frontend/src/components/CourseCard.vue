@@ -17,15 +17,15 @@ const topics = computed(() => props.course.modules.reduce((t, m) => t + m.topics
 <template>
   <article class="card group overflow-hidden transition hover:border-ink-900 hover:shadow-doc" :class="featured ? 'grid lg:grid-cols-[0.9fr_1.1fr]' : 'flex flex-col'">
     <RouterLink :to="{ name: 'course', params: { courseId: course.id } }" class="block">
-      <CourseCover :cover="course.cover" class="flex h-full flex-col justify-between p-7 sm:p-9" :class="featured ? 'min-h-80' : 'min-h-60'">
+      <CourseCover :cover="course.cover" class="flex h-full flex-col justify-between gap-8 p-7 sm:p-9" :class="featured ? 'min-h-80' : 'min-h-60'">
         <div class="flex items-center justify-between gap-3">
-          <span class="kicker !text-white/60">{{ course.area }}</span>
+          <span class="kicker !text-white/80">{{ course.area }}</span>
           <span v-if="started && completed === course.modules.length" class="tag border-white bg-white text-ink-950">Concluido</span>
         </div>
         <div>
           <span class="block h-px w-12 bg-white/50" />
           <h3 class="mt-5 font-serif leading-snug font-semibold !text-white text-balance" :class="featured ? 'text-2xl sm:text-[1.75rem]' : 'text-xl'">{{ course.title }}</h3>
-          <p class="mt-4 text-sm text-white/55">{{ course.issuer }}</p>
+          <p class="mt-4 text-sm text-white/80">{{ course.issuer }}</p>
         </div>
       </CourseCover>
     </RouterLink>

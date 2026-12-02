@@ -121,6 +121,19 @@ export const catalog: Course[] = [
   },
 ];
 
+/**
+ * Con un solo curso, el menú lleva directo a su temario y sus módulos.
+ * Con dos o más, aparece la sección «Cursos» (/cursos) con búsqueda y filtro por área.
+ */
+export const singleCourse = catalog.length === 1;
+
+/** Cursos agrupados por área, en el orden del catálogo. */
+export function courseAreas(): { area: string; courses: Course[] }[] {
+  const groups = new Map<string, Course[]>();
+  for (const c of catalog) groups.set(c.area, [...(groups.get(c.area) ?? []), c]);
+  return [...groups].map(([area, courses]) => ({ area, courses }));
+}
+
 export function findCourse(id: string): Course | undefined {
   return catalog.find((c) => c.id === id);
 }

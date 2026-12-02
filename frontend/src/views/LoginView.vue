@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowRight, Info, LogOut } from '@lucide/vue';
 import { useSession } from '../lib/store';
-import { catalog } from '../data/catalog';
+import { catalog, singleCourse } from '../data/catalog';
 import SealMark from '../components/SealMark.vue';
 
 const session = useSession();
@@ -40,6 +40,9 @@ const preview = computed(() =>
     .join(' '),
 );
 
+// Sin destino previo: con un curso, a sus módulos; con varios, al catálogo.
+const home = singleCourse ? { name: 'modules', params: { courseId: catalog[0].id } } : { name: 'catalog' };
+
 const nextPath = computed(() => {
   const n = route.query.next;
   return typeof n === 'string' && n.startsWith('/') ? n : null;
@@ -50,7 +53,7 @@ function submit() {
   if (!valid.value) return;
   session.signIn({ ...form });
   if (nextPath.value) router.push(nextPath.value);
-  else router.push({ name: 'modules', params: { courseId: catalog[0].id } });
+  else router.push(home);
 }
 
 function signOut() {
@@ -64,14 +67,14 @@ function signOut() {
   <section class="bg-paper px-4 py-10 sm:px-6 md:py-16">
     <div class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] border border-ink-200 bg-white shadow-doc lg:grid-cols-[0.9fr_1.1fr]">
       <!-- Panel institucional -->
-      <aside class="relative isolate hidden flex-col justify-between overflow-hidden bg-ink-950 p-10 text-white lg:flex">
-        <div class="bg-hatch absolute inset-0 -z-10" />
+      <aside class="relative isolate hidden flex-col justify-between overflow-hidden bg-ink-900 p-10 text-white lg:flex">
+        <div class="bg-facets absolute inset-0 -z-10" />
         <SealMark class="logo-invert absolute -right-[30%] -bottom-[10%] -z-10 h-[75%] opacity-[0.08]" />
         <img src="/logo_fede.png" alt="FEDE Tamaulipas" class="logo-invert h-14 w-auto self-start" />
         <div>
           <span class="block h-px w-12 bg-white/40" />
           <h2 class="mt-6 font-serif text-3xl leading-snug font-semibold !text-white">Acceso al programa de capacitación</h2>
-          <p class="mt-4 leading-7 text-white/60">Fiscalía Especializada en Delitos Electorales del Estado de Tamaulipas.</p>
+          <p class="mt-4 leading-7 text-white/80">Fiscalía Especializada en Delitos Electorales del Estado de Tamaulipas.</p>
         </div>
       </aside>
 
@@ -84,7 +87,7 @@ function signOut() {
           <h1 class="mt-3 text-3xl font-semibold">{{ session.fullName.value }}</h1>
           <p class="mt-3 text-ink-600">Su sesión permanece abierta en esta pestaña del navegador.</p>
           <div class="mt-8 grid gap-3">
-            <RouterLink :to="nextPath ?? { name: 'modules', params: { courseId: catalog[0].id } }" class="btn-primary !min-h-12">
+            <RouterLink :to="nextPath ?? home" class="btn-primary !min-h-12">
               Continuar <ArrowRight :size="16" />
             </RouterLink>
             <button class="btn-outline !min-h-12" @click="signOut"><LogOut :size="16" /> Cambiar de participante</button>

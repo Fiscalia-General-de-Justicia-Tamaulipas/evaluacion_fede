@@ -301,7 +301,7 @@ defineExpose({ play: () => video.value?.play() });
     <!-- Portada antes de reproducir -->
     <Transition name="page">
       <div v-if="!started && !failed" class="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-gradient-to-t from-black/90 via-black/50 to-black/25">
-        <div class="bg-hatch absolute inset-0" />
+        <div class="bg-facets absolute inset-0" />
         <img src="/logo_fede.png" alt="" class="logo-invert absolute top-4 left-4 h-8 w-auto opacity-80 sm:top-6 sm:left-6 sm:h-11" />
         <button
           class="pointer-events-auto relative grid size-16 place-items-center rounded-full border border-white/60 bg-white/10 backdrop-blur-sm transition hover:bg-white hover:text-ink-950 sm:size-20"

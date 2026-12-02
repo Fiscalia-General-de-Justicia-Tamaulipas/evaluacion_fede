@@ -122,7 +122,7 @@ const legal: Record<string, string> = {
       <aside class="lg:sticky lg:top-28 lg:self-start">
         <div class="card">
           <div class="border-b border-ink-200 bg-ink-900 px-6 py-4">
-            <p class="kicker !text-white/70">Ficha técnica</p>
+            <p class="kicker !text-white/85">Ficha técnica</p>
           </div>
           <dl class="divide-y divide-ink-100 px-6 text-sm">
             <div class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Módulos</dt><dd class="font-semibold text-ink-950">{{ course.modules.length }}</dd></div>

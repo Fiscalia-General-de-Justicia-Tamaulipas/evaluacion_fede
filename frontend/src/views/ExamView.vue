@@ -144,9 +144,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <!-- INSTRUCCIONES -->
     <section v-if="phase === 'intro'" class="mx-auto max-w-3xl px-4 py-10 sm:py-16">
       <div class="animate-fade-up border border-ink-200 bg-white shadow-doc">
-        <div class="relative isolate overflow-hidden bg-ink-950 px-7 py-9 text-white sm:px-10">
-          <div class="bg-hatch absolute inset-0 -z-10" />
-          <p class="kicker !text-white/50">Evaluación · Módulo {{ roman(mod.number) }}</p>
+        <div class="relative isolate overflow-hidden bg-ink-900 px-7 py-9 text-white sm:px-10">
+          <div class="bg-facets absolute inset-0 -z-10" />
+          <p class="kicker !text-white/75">Evaluación · Módulo {{ roman(mod.number) }}</p>
           <h1 class="mt-4 font-serif text-2xl leading-tight font-semibold !text-white sm:text-3xl">{{ mod.title }}</h1>
         </div>
         <div class="p-7 sm:p-10">
@@ -211,7 +211,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                   role="radio"
                   :aria-checked="progress.answers[q.id] === o.id"
                   class="flex w-full items-center gap-4 rounded-[3px] border p-3 pr-4 text-left transition sm:p-4"
-                  :class="progress.answers[q.id] === o.id ? 'border-ink-950 bg-ink-950 text-white' : 'border-ink-300 bg-white hover:border-ink-900'"
+                  :class="progress.answers[q.id] === o.id ? 'border-ink-950 bg-ink-900 text-white' : 'border-ink-300 bg-white hover:border-ink-900'"
                   @click="select(o.id)"
                 >
                   <span
@@ -224,7 +224,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                   <span class="text-[15px] leading-6 md:text-base" :class="progress.answers[q.id] === o.id ? 'text-white' : 'text-ink-800'">{{ o.text }}</span>
                 </button>
               </div>
-              <p class="mt-6 hidden text-xs text-ink-400 md:block">
+              <p class="mt-6 hidden text-xs text-ink-500 md:block">
                 Atajos: <kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">A</kbd>–<kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">D</kbd> para elegir,
                 <kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">←</kbd> <kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">→</kbd> para navegar.
               </p>
@@ -252,7 +252,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                     ? 'border-ink-950 bg-white text-ink-950 ring-2 ring-ink-950'
                     : progress.answers[item.id] != null
                       ? 'border-ink-900 bg-ink-900 text-white hover:bg-ink-700'
-                      : 'border-ink-200 text-ink-400 hover:border-ink-500'
+                      : 'border-ink-200 text-ink-500 hover:border-ink-500'
                 "
                 :aria-label="`Ir a la pregunta ${i + 1}`"
                 @click="go(i)"
@@ -282,7 +282,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
       <!-- Índice (móvil) y confirmación -->
       <Transition name="page">
-        <div v-if="mapOpen || confirmOpen" class="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/60 sm:items-center sm:p-4" @click.self="mapOpen = confirmOpen = false">
+        <div v-if="mapOpen || confirmOpen" class="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/60 sm:items-center sm:p-4" @click.self="mapOpen = confirmOpen = false">
           <div v-if="mapOpen" class="pb-safe w-full border-t border-ink-200 bg-white p-6">
             <div class="flex items-center justify-between">
               <p class="kicker">Índice de preguntas</p>
@@ -293,7 +293,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                 v-for="(item, i) in questions"
                 :key="item.id"
                 class="aspect-square rounded-[2px] border text-base font-semibold"
-                :class="i === progress.current ? 'border-ink-950 ring-2 ring-ink-950' : progress.answers[item.id] != null ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 text-ink-400'"
+                :class="i === progress.current ? 'border-ink-950 ring-2 ring-ink-950' : progress.answers[item.id] != null ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 text-ink-500'"
                 @click="go(i)"
               >
                 {{ i + 1 }}
