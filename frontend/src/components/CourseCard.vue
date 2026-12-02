@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { toRef } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight } from '@lucide/vue';
-import type { Course } from '../data/catalog';
+import { documentCount, topicCount, type Course } from '../data/catalog';
 import { useCourseProgress } from '../composables/useCourseProgress';
 import { roman } from '../lib/topics';
 import CourseCover from './CourseCover.vue';
 
 /** featured: ficha horizontal amplia para cuando el catálogo tiene pocos cursos. */
 const props = defineProps<{ course: Course; featured?: boolean }>();
-const { percent, completed, started, next } = useCourseProgress(toRef(props, 'course'));
-const questions = computed(() => props.course.modules.reduce((t, m) => t + (m.evaluation.enabled ? m.evaluation.questions : 0), 0));
-const topics = computed(() => props.course.modules.reduce((t, m) => t + m.topics.length, 0));
+const { percent, finished, started, next } = useCourseProgress(toRef(props, 'course'));
 </script>
 
 <template>
@@ -20,12 +18,13 @@ const topics = computed(() => props.course.modules.reduce((t, m) => t + m.topics
       <CourseCover :cover="course.cover" class="flex h-full flex-col justify-between gap-8 p-7 sm:p-9" :class="featured ? 'min-h-80' : 'min-h-60'">
         <div class="flex items-center justify-between gap-3">
           <span class="kicker !text-white/80">{{ course.area }}</span>
-          <span v-if="started && completed === course.modules.length" class="tag border-white bg-white text-ink-950">Concluido</span>
+          <span v-if="finished" class="tag border-white bg-white text-ink-950">Acreditado</span>
         </div>
         <div>
           <span class="block h-px w-12 bg-white/50" />
           <h3 class="mt-5 font-serif leading-snug font-semibold !text-white text-balance" :class="featured ? 'text-2xl sm:text-[1.75rem]' : 'text-xl'">{{ course.title }}</h3>
-          <p class="mt-4 text-sm text-white/80">{{ course.issuer }}</p>
+          <p v-if="course.speaker" class="mt-4 text-sm text-white/85">Imparte: {{ course.speaker.name }}</p>
+          <p v-else class="mt-4 text-sm text-white/85">{{ course.issuer }}</p>
         </div>
       </CourseCover>
     </RouterLink>
@@ -39,12 +38,12 @@ const topics = computed(() => props.course.modules.reduce((t, m) => t + m.topics
           <dt class="kicker mt-1">{{ course.modules.length === 1 ? 'Módulo' : 'Módulos' }}</dt>
         </div>
         <div class="px-4 py-4">
-          <dd class="font-serif text-3xl font-semibold text-ink-950">{{ topics }}</dd>
+          <dd class="font-serif text-3xl font-semibold text-ink-950">{{ topicCount(course) }}</dd>
           <dt class="kicker mt-1">Temas</dt>
         </div>
         <div class="py-4 pl-4">
-          <dd class="font-serif text-3xl font-semibold text-ink-950">{{ questions }}</dd>
-          <dt class="kicker mt-1">Reactivos</dt>
+          <dd class="font-serif text-3xl font-semibold text-ink-950">{{ documentCount(course) }}</dd>
+          <dt class="kicker mt-1">Documentos</dt>
         </div>
       </dl>
 
@@ -57,7 +56,7 @@ const topics = computed(() => props.course.modules.reduce((t, m) => t + m.topics
 
       <div class="mt-auto pt-7">
         <div v-if="started" class="mb-5">
-          <div class="flex justify-between text-xs font-semibold text-ink-500"><span class="tracking-wider uppercase">Avance</span><span class="tabular-nums">{{ percent }} %</span></div>
+          <div class="flex justify-between text-xs font-semibold text-ink-500"><span class="tracking-wider uppercase">Módulos acreditados</span><span class="tabular-nums">{{ percent }} %</span></div>
           <div class="mt-2 h-1 bg-ink-100"><div class="h-full bg-ink-900 transition-all duration-700" :style="{ width: `${percent}%` }" /></div>
         </div>
         <div class="flex flex-wrap gap-3">

@@ -2,15 +2,15 @@
 import { computed } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import { ArrowRight, ArrowUpRight } from '@lucide/vue';
-import { catalog, courseAreas, singleCourse } from '../data/catalog';
-import { useSession } from '../lib/store';
+import { catalog, courseAreas, documentCount, MAX_ATTEMPTS, PASSING_SCORE, plainTitle, singleCourse, topicCount } from '../data/catalog';
+import { useAuth } from '../lib/auth';
 import { useActiveCourse, useCourseProgress } from '../composables/useCourseProgress';
-import { roman, topicIcons } from '../lib/topics';
+import { roman } from '../lib/topics';
 import CourseCard from '../components/CourseCard.vue';
 import SectionHead from '../components/SectionHead.vue';
 import SealMark from '../components/SealMark.vue';
 
-const session = useSession();
+const auth = useAuth();
 const active = useActiveCourse();
 // Curso de referencia: el que el participante tiene en curso o, si no hay, el primero del catálogo.
 const featured = computed(() => active.value ?? catalog[0]);
@@ -33,23 +33,27 @@ const primary = computed<{ label: string; to: RouteLocationRaw }>(() =>
 const secondary = computed<{ label: string; to: RouteLocationRaw } | null>(() => {
   if (singleCourse) return { label: 'Consultar temario', to: { name: 'course', params: { courseId: featured.value.id } } };
   if (active.value) return { label: 'Ver todos los cursos', to: { name: 'catalog' } };
-  return session.participant.value ? null : { label: 'Ingresar', to: { name: 'login' } };
+  return auth.isAuthenticated.value ? null : { label: 'Crear cuenta', to: { name: 'register' } };
 });
 
 const moduleCount = catalog.reduce((t, c) => t + c.modules.length, 0);
 const totals = computed(() => [
   { n: catalog.length, label: catalog.length === 1 ? 'Curso' : 'Cursos' },
   { n: moduleCount, label: moduleCount === 1 ? 'Módulo' : 'Módulos' },
-  { n: catalog.reduce((t, c) => t + c.modules.reduce((s, m) => s + m.topics.length, 0), 0), label: 'Temas de estudio' },
-  { n: catalog.reduce((t, c) => t + c.modules.reduce((s, m) => s + (m.evaluation.enabled ? m.evaluation.questions : 0), 0), 0), label: 'Reactivos' },
+  { n: catalog.reduce((t, c) => t + topicCount(c), 0), label: 'Temas de estudio' },
+  { n: catalog.reduce((t, c) => t + documentCount(c), 0), label: 'Documentos de consulta' },
 ]);
-const topics = computed(() => featured.value.modules.flatMap((m) => m.topics));
+const topics = computed(() =>
+  featured.value.modules.flatMap((m) =>
+    m.topics.map((t) => ({ ...t, module: m.number, subtitle: t.subtopics.map((x) => x.replace(/^[\d.]+\s*/, '').replace(/\.$/, '')).join(' · ') })),
+  ),
+);
 
 const steps = [
-  { title: 'Identificación', text: 'Registro del nombre completo del participante, tal como debe constar en la evaluación.' },
-  { title: 'Material del módulo', text: 'Reproducción íntegra del video. El avance se conserva si se interrumpe.' },
-  { title: 'Evaluación', text: 'Reactivos de opción múltiple, con posibilidad de revisar antes del envío.' },
-  { title: 'Registro', text: 'La participación queda asentada en la plataforma institucional.' },
+  { title: 'Registro', text: 'Cuenta personal con CURP y correo electrónico verificado. El nombre registrado es el que aparece en la constancia.' },
+  { title: 'Video del módulo', text: 'Reproducción completa, sin adelantar. Puede pausarse y retomarse; el avance se conserva.' },
+  { title: 'Evaluación', text: `Opción múltiple. Se acredita con ${PASSING_SCORE} de 100 puntos y hay ${MAX_ATTEMPTS} intentos; las respuestas se guardan al contestar.` },
+  { title: 'Constancia', text: 'Al acreditar todos los módulos, en orden, se descarga en PDF con folio y código QR verificable.' },
 ];
 
 // CPEUM, art. 41, base V, apartado A.
@@ -82,8 +86,8 @@ const principles = [
             <RouterLink :to="primary.to" class="btn-primary !min-h-12 !px-7">{{ primary.label }} <ArrowRight :size="17" /></RouterLink>
             <RouterLink v-if="secondary" :to="secondary.to" class="btn-outline !min-h-12 !px-7">{{ secondary.label }}</RouterLink>
           </div>
-          <p v-if="session.participant.value" class="mt-8 text-sm text-ink-600">
-            Sesión de <span class="font-semibold text-ink-950">{{ session.fullName.value }}</span>
+          <p v-if="auth.user.value" class="mt-8 text-sm text-ink-600">
+            Sesión de <span class="font-semibold text-ink-950">{{ auth.fullName.value }}</span>
             <template v-if="active"> · {{ active.shortTitle }}: {{ percent }} %</template>
           </p>
         </div>
@@ -107,7 +111,8 @@ const principles = [
               <span class="text-[15px] font-medium text-white">{{ m.title }}</span>
             </li>
           </ol>
-          <p class="mt-5 text-sm text-white/80">{{ featured.modality }}</p>
+          <p v-if="featured.speaker" class="mt-5 text-sm text-white/85">Imparte: {{ featured.speaker.name }}</p>
+          <p class="mt-1 text-sm text-white/80">{{ featured.modality }}</p>
         </RouterLink>
 
         <!-- Varios cursos: la oferta vigente -->
@@ -149,7 +154,7 @@ const principles = [
     <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6 md:py-24">
       <SectionHead number="01" label="Procedimiento" />
       <div class="mt-10 grid gap-12 lg:grid-cols-[1fr_2fr]">
-        <h2 v-reveal class="section-title">Cómo se acredita un módulo</h2>
+        <h2 v-reveal class="section-title">Cómo se acredita el curso</h2>
         <ol class="grid border-t border-l border-ink-200 sm:grid-cols-2">
           <li v-for="(s, i) in steps" :key="s.title" v-reveal="i * 70" class="border-r border-b border-ink-200 p-7">
             <span class="font-serif text-5xl font-semibold text-ink-300">{{ String(i + 1).padStart(2, '0') }}</span>
@@ -190,7 +195,7 @@ const principles = [
         <div v-reveal class="lg:sticky lg:top-32 lg:self-start">
           <template v-if="singleCourse">
             <h2 class="section-title">Temas de estudio</h2>
-            <p class="mt-5 leading-8 text-ink-600">Del fundamento constitucional del sistema democrático a las etapas del proceso electoral.</p>
+            <p class="mt-5 leading-8 text-ink-600">Plan de estudios oficial: del derecho electoral y el análisis de los delitos electorales a la integración de la carpeta de investigación y la prevención del delito.</p>
             <RouterLink :to="{ name: 'course', params: { courseId: featured.id } }" class="btn-outline mt-8">Ver temario completo <ArrowRight :size="16" /></RouterLink>
           </template>
           <template v-else>
@@ -201,15 +206,13 @@ const principles = [
         </div>
 
         <ol v-if="singleCourse" class="border-t-2 border-ink-900">
-          <li v-for="(t, i) in topics" :key="t.title" v-reveal="(i % 3) * 60" class="group grid grid-cols-[3rem_1fr] gap-x-4 border-b border-ink-200 py-6 sm:grid-cols-[4rem_1fr_auto]">
+          <li v-for="(t, i) in topics" :key="t.title" v-reveal="(i % 3) * 60" class="group grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 border-b border-ink-200 py-6 sm:grid-cols-[4rem_minmax(0,1fr)_auto]">
             <span class="font-serif text-2xl text-ink-400 transition group-hover:text-ink-900">{{ String(i + 1).padStart(2, '0') }}</span>
             <div>
-              <h3 class="flex items-center gap-3 text-xl font-semibold">
-                <component :is="topicIcons[t.icon]" :size="19" :stroke-width="1.6" class="hidden shrink-0 text-ink-400 sm:block" /> {{ t.title }}
-              </h3>
-              <p class="mt-2 text-[15px] leading-7 text-ink-600">{{ t.description }}</p>
+              <h3 class="text-xl font-semibold">{{ plainTitle(t.title) }}</h3>
+              <p v-if="t.subtitle" class="mt-2 text-[15px] leading-7 text-ink-600">{{ t.subtitle }}.</p>
             </div>
-            <span v-if="t.basis" class="tag col-start-2 mt-3 self-start justify-self-start border-ink-300 text-ink-600 sm:col-start-3 sm:mt-1">{{ t.basis }}</span>
+            <span class="tag col-start-2 mt-3 self-start justify-self-start border-ink-300 text-ink-600 sm:col-start-3 sm:mt-1">Módulo {{ roman(t.module) }}</span>
           </li>
         </ol>
         <ol v-else class="border-t-2 border-ink-900">
@@ -258,11 +261,11 @@ const principles = [
       <div v-reveal class="flex flex-col gap-8 border-y-2 border-ink-900 py-12 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 class="font-serif text-3xl font-semibold">Inicie su capacitación</h2>
-          <p class="mt-3 text-ink-600">Identifíquese, reproduzca el material del módulo y responda la evaluación.</p>
+          <p class="mt-3 text-ink-600">Cree su cuenta, vea el video de cada módulo y acredite la evaluación para obtener su constancia.</p>
         </div>
         <div class="flex flex-wrap gap-3">
           <RouterLink :to="primary.to" class="btn-primary !min-h-12 !px-7">{{ primary.label }} <ArrowRight :size="17" /></RouterLink>
-          <RouterLink v-if="!session.participant.value" :to="{ name: 'login' }" class="btn-outline !min-h-12 !px-7">Ingresar</RouterLink>
+          <RouterLink v-if="!auth.isAuthenticated.value" :to="{ name: 'login' }" class="btn-outline !min-h-12 !px-7">Iniciar sesión</RouterLink>
         </div>
       </div>
     </section>

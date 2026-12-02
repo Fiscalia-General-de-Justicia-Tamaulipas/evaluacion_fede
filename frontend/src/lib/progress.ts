@@ -84,7 +84,7 @@ const videos = reactive<Record<string, VideoProgress>>(
 );
 watch(videos, (v) => sessionStorage.setItem(VIDEO_KEY, JSON.stringify(v)), { deep: true });
 
-export function videoProgress(evaluationId: number): VideoProgress {
+export function videoProgress(evaluationId: number | string): VideoProgress {
   const key = String(evaluationId);
   if (!videos[key]) videos[key] = { position: 0, watched: 0, duration: 0, played: 0 };
   return videos[key];

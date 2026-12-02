@@ -29,7 +29,8 @@ const year = new Date().getFullYear();
             <li><RouterLink :to="{ name: 'course', params: { courseId: course.id } }" class="hover:text-white hover:underline">Contenido temático</RouterLink></li>
             <li><RouterLink :to="{ name: 'modules', params: { courseId: course.id } }" class="hover:text-white hover:underline">Módulos</RouterLink></li>
           </template>
-          <li><RouterLink :to="{ name: 'login' }" class="hover:text-white hover:underline">Ingresar</RouterLink></li>
+          <li><RouterLink :to="{ name: 'login' }" class="hover:text-white hover:underline">Iniciar sesión</RouterLink></li>
+          <li><RouterLink :to="{ name: 'register' }" class="hover:text-white hover:underline">Crear cuenta</RouterLink></li>
         </ul>
       </div>
       <div>
@@ -37,6 +38,7 @@ const year = new Date().getFullYear();
         <ul class="mt-4 space-y-2.5 text-sm">
           <li>Fiscalía General de Justicia del Estado de Tamaulipas</li>
           <li>Fiscalía Especializada en Delitos Electorales</li>
+          <li class="pt-2"><span class="text-white/75">¿Tiene una constancia?</span> Escanee su código QR para verificarla.</li>
         </ul>
       </div>
     </div>

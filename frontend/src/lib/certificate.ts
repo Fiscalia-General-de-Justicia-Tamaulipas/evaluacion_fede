@@ -99,7 +99,8 @@ export async function generateCourseCertificate(data: CertificateIssueData): Pro
   });
 
   const bytes = await pdf.save();
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  // pdf-lib devuelve Uint8Array<ArrayBufferLike>; Blob exige un ArrayBuffer normal.
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
   const download = document.createElement('a');
   download.href = url;
   download.download = `constancia-${data.folio}.pdf`;
