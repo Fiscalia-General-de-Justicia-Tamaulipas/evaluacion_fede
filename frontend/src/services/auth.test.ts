@@ -59,7 +59,16 @@ describe('auth service', () => {
   });
 
   it('persiste sesión válida y envía bearer al API; limpia la sesión en 401', async () => {
-    const user = { id: 5, first_name: 'Ana', paternal_surname: 'López', maternal_surname: 'Ruiz', email: 'ana@example.org', curp: 'X' };
+    const user = {
+      id: 5,
+      first_name: 'Ana',
+      paternal_surname: 'López',
+      maternal_surname: 'Ruiz',
+      email: 'ana@example.org',
+      curp: 'X',
+      role: 'admin' as const,
+      is_active: true,
+    };
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token-123', user }), { status: 200 }))
       .mockResolvedValueOnce(new Response('{}', { status: 200 }))
@@ -71,6 +80,10 @@ describe('auth service', () => {
     expect(localStorage.getItem('fede_exam_token')).toBeNull();
     expect(JSON.parse(sessionStorage.getItem('fede_exam_user') || '{}')).not.toHaveProperty('curp');
     expect(JSON.parse(sessionStorage.getItem('fede_exam_user') || '{}')).not.toHaveProperty('email');
+    expect(JSON.parse(sessionStorage.getItem('fede_exam_user') || '{}')).toMatchObject({
+      role: 'admin',
+      is_active: true,
+    });
     await auth.apiFetch('/api/modules/status');
     expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer token-123' });
     await auth.apiFetch('/api/modules/status');

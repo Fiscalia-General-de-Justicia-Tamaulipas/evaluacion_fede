@@ -10,6 +10,8 @@ export type AuthUser = {
   email?: string;
   curp?: string;
   full_name?: string;
+  role?: 'user' | 'admin';
+  is_active?: boolean;
   institution?: Institution;
   sector?: { id: number; name: string } | null;
 };
@@ -54,8 +56,26 @@ const fullName = computed(() =>
 
 function persist(nextToken: string, nextUser: AuthUser) {
   token.value = nextToken;
-  const { id, first_name, paternal_surname, maternal_surname, institution, sector } = nextUser;
-  user.value = { id, first_name, paternal_surname, maternal_surname, institution, sector };
+  const {
+    id,
+    first_name,
+    paternal_surname,
+    maternal_surname,
+    institution,
+    sector,
+    role,
+    is_active,
+  } = nextUser;
+  user.value = {
+    id,
+    first_name,
+    paternal_surname,
+    maternal_surname,
+    institution,
+    sector,
+    role: role ?? 'user',
+    is_active: is_active ?? true,
+  };
   sessionStorage.setItem(TOKEN_KEY, nextToken);
   sessionStorage.setItem(USER_KEY, JSON.stringify(user.value));
 }
