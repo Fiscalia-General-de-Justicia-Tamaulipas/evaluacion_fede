@@ -4,45 +4,84 @@ Plataforma institucional de capacitación y evaluación para el curso **Delitos 
 
 ## Stack
 - FastAPI + SQLAlchemy + MySQL
-- Vue 3 + TypeScript + Tailwind CSS + Vite
+- Vue 3 + TypeScript + Vue Router + Tailwind CSS 4 + Vite
+- pnpm como gestor de paquetes del frontend (no se usa npm)
 - Docker Compose
 
-## Configuración local
+## Configuración
 
-Crea un archivo `.env` en la raíz del proyecto con estos valores:
+Crea un archivo `.env` en la raíz del proyecto a partir de `.env.example`:
 
 ```env
 MYSQL_DATABASE=evaluacion_fede
 MYSQL_USER=evaluacion
-MYSQL_PASSWORD=evaluacion_secret
-MYSQL_ROOT_PASSWORD=root_secret
-DATABASE_URL=mysql+pymysql://evaluacion:evaluacion_secret@db:3306/evaluacion_fede?charset=utf8mb4
-CORS_ORIGINS=http://localhost:5173
+MYSQL_PASSWORD=<contraseña>
+MYSQL_ROOT_PASSWORD=<contraseña-root>
+DATABASE_URL=mysql+pymysql://evaluacion:<contraseña>@<host-mysql>:3306/evaluacion_fede?charset=utf8mb4
+CORS_ORIGINS=http://localhost:5174
+VITE_API_URL=http://localhost:8004/api
 ```
 
-## Arranque
+`VITE_API_URL` debe incluir el prefijo `/api`. `CORS_ORIGINS` debe incluir la URL desde la que se abre el frontend.
+
+## Arranque con Docker
 
 ```bash
 docker compose up --build
 ```
 
-Abrir `http://localhost:5173`.
+- Frontend: `http://localhost:5174`
+- API: `http://localhost:8004/docs`
 
-API: `http://localhost:8000/docs`
+La imagen del frontend activa pnpm con Corepack e instala con `pnpm install --frozen-lockfile`, así que siempre usa las versiones exactas de `frontend/pnpm-lock.yaml`.
 
-## Video real
-Reemplaza `frontend/public/demo.mp4` por el video institucional real, conservando ese nombre, o modifica el `source` en `frontend/src/App.vue`.
+## Frontend sin Docker
+
+Requiere Node.js 20.19 o superior (22.12 o superior recomendado).
+
+```bash
+corepack enable                 # activa pnpm (incluido con Node), en la versión fijada en package.json
+cd frontend
+pnpm install --frozen-lockfile  # instala exactamente lo del lockfile
+VITE_API_URL=http://localhost:8004/api pnpm dev
+```
+
+Otros comandos:
+
+```bash
+pnpm typecheck   # verificación de tipos (vue-tsc)
+pnpm build       # verificación de tipos + compilación a frontend/dist
+pnpm preview     # sirve la compilación
+```
+
+Para agregar una dependencia: `pnpm add <paquete>@<versión exacta>`. `.npmrc` fija `save-exact=true`, así que nunca se guardan rangos.
+
+## Estructura del frontend
+
+```
+frontend/src/
+  data/catalog.ts        Catálogo de cursos y módulos: para publicar un curso solo se agrega una entrada aquí
+  lib/api.ts             Cliente de la API (mismos endpoints que antes)
+  lib/store.ts           Sesión del participante y avance (sessionStorage)
+  router.ts              Rutas y protecciones (identificación, video completo)
+  style.css              Tokens de identidad (colores) y utilidades
+  components/            Encabezado, barra móvil, reproductor, tarjetas…
+  views/                 Inicio, Ingresar, Contenido temático, Módulos, Video, Evaluación, Registro
+```
+
+Los colores institucionales están en el bloque `@theme` de `frontend/src/style.css` (`ink`, `accent`, `gold`).
+
+## Video
+Reemplaza `frontend/public/curso-modulo1.mp4` por el video institucional real conservando el nombre, o cambia `video.src` del módulo en `frontend/src/data/catalog.ts`. Usa MP4 con H.264 + AAC para que se reproduzca en todos los navegadores, incluido iPhone.
 
 ## Funcionalidad
-- Video introductorio obligatorio.
-- Botón de evaluación bloqueado hasta `ended`.
-- Captura de nombre completo.
-- Examen tipo slides, una pregunta por pantalla.
-- Regreso a preguntas anteriores y modificación de respuestas.
-- Indicador de progreso y mapa de preguntas.
-- Persistencia de evaluación y respuestas en MySQL.
-- Calificación automática.
-- Registro de inicio/finalización.
+- Catálogo de cursos que escala de 1 a N cursos sin cambiar las vistas.
+- Identificación del participante con nombre completo (sin contraseña: el backend no tiene autenticación).
+- Reproductor propio: no permite adelantar más allá de lo visto, reanuda donde te quedaste, velocidad 1×–1.5×, pantalla completa, atajos de teclado y gestos táctiles.
+- Evaluación bloqueada hasta terminar el video.
+- Examen tipo slides con mapa de preguntas, atajos de teclado y confirmación antes de enviar.
+- El avance sobrevive a una recarga de la página.
+- Persistencia de evaluación y respuestas en MySQL, calificación automática y registro de inicio/fin.
 
 ## Producción
-Para producción conviene servir el frontend compilado detrás de Nginx y limitar CORS al dominio institucional. También se recomienda agregar autenticación administrativa, catálogo de cursos/módulos y un panel de resultados.
+Para producción conviene servir `frontend/dist` detrás de Nginx con `try_files $uri /index.html;` (el frontend usa rutas del historial del navegador) y limitar CORS al dominio institucional. También se recomienda agregar autenticación administrativa y un panel de resultados.

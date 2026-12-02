@@ -61,7 +61,7 @@ const perks = [
 </script>
 
 <template>
-  <section class="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 md:py-12 lg:grid-cols-2 lg:gap-0">
+  <section class="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 sm:px-6 md:py-12 lg:grid-cols-2 lg:gap-0">
     <!-- Panel institucional -->
     <aside class="relative isolate hidden overflow-hidden rounded-3xl bg-ink-950 p-10 text-white lg:flex lg:flex-col lg:rounded-r-none">
       <div class="bg-grid absolute inset-0 -z-10" />

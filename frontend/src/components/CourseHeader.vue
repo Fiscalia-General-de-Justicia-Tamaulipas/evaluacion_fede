@@ -27,8 +27,8 @@ const tabClass = 'relative -mb-px border-b-2 px-1 pb-3 text-sm font-semibold tra
         <span class="truncate text-white/80">{{ course.shortTitle }}</span>
       </nav>
 
-      <div class="mt-6 grid items-end gap-8 pb-8 lg:grid-cols-[1fr_auto] md:pb-10">
-        <div>
+      <div class="mt-6 grid items-end gap-8 pb-8 lg:grid-cols-[minmax(0,1fr)_auto] md:pb-10">
+        <div class="min-w-0">
           <span class="chip bg-white/10 text-white/90"><Scale :size="14" class="text-gold-300" /> {{ course.area }}</span>
           <h1 class="mt-4 max-w-4xl text-3xl leading-tight font-extrabold tracking-tight text-balance sm:text-4xl">{{ course.title }}</h1>
           <p class="mt-4 max-w-3xl leading-7 text-white/65">{{ course.description }}</p>
@@ -38,13 +38,13 @@ const tabClass = 'relative -mb-px border-b-2 px-1 pb-3 text-sm font-semibold tra
             <li class="flex items-center gap-2"><MonitorSmartphone :size="16" class="text-gold-300" /> {{ course.modality }}</li>
           </ul>
         </div>
-        <div class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.05] p-4 backdrop-blur">
+        <div class="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.05] p-4 backdrop-blur">
           <ProgressRing :value="percent" dark :size="58" />
           <div class="mr-2">
             <p class="text-xs text-white/50">Tu avance</p>
             <p class="text-sm font-semibold">{{ completed }} de {{ course.modules.length }} concluidos</p>
           </div>
-          <RouterLink :to="next.to" class="btn-primary whitespace-nowrap">{{ next.label }} <ArrowRight :size="16" /></RouterLink>
+          <RouterLink :to="next.to" class="btn-primary w-full whitespace-nowrap sm:w-auto">{{ next.label }} <ArrowRight :size="16" /></RouterLink>
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 <template>
-  <footer class="mt-16 bg-ink-950 text-ink-400">
+  <footer class="print:hidden mt-16 bg-ink-950 text-ink-400">
     <div class="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
       <div class="flex items-center gap-5">
         <img src="/logo_fgjtam.png" alt="FGJ Tamaulipas" class="logo-invert h-11 w-auto opacity-80" />

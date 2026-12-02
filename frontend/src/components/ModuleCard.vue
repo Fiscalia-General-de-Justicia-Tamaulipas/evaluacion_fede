@@ -40,7 +40,7 @@ const duration = useVideoDuration(props.module.video.src);
           <ListChecks :size="15" /> {{ module.evaluation.questions }} reactivos
         </li>
       </ul>
-      <div class="mt-auto flex items-center gap-4 border-t border-ink-100 pt-4">
+      <div class="mt-auto flex flex-wrap items-center gap-4 border-t border-ink-100 pt-4">
         <ProgressRing :value="percent" :size="44" :stroke="4" />
         <RouterLink :to="action.to" class="btn-primary ml-auto">
           {{ action.label }} <ArrowRight :size="16" />

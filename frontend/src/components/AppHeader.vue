@@ -24,7 +24,7 @@ const activeClass = '!bg-ink-100 !text-ink-900';
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-ink-200/80 bg-white/90 backdrop-blur-lg">
+  <header class="print:hidden sticky top-0 z-40 border-b border-ink-200/80 bg-white/90 backdrop-blur-lg">
     <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 md:h-[72px]">
       <RouterLink to="/" class="flex shrink-0 items-center gap-3" aria-label="Ir al inicio">
         <img src="/logo_fgjtam.png" alt="Fiscalía General de Justicia del Estado de Tamaulipas" class="h-10 w-auto md:h-12" />

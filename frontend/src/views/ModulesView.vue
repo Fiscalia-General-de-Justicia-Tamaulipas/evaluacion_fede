@@ -33,11 +33,11 @@ const currentStep = computed(() => steps.value.findIndex((s) => !s.done));
     <CourseHeader :course="course" />
 
     <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14">
-      <div class="grid gap-8" :class="single ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''">
+      <div class="grid grid-cols-[minmax(0,1fr)] gap-8" :class="single ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''">
         <section>
           <p class="eyebrow">Módulos</p>
           <h2 class="mt-1 text-2xl font-bold text-ink-900">Avanza módulo por módulo</h2>
-          <div class="mt-6 grid gap-6" :class="single ? '' : 'sm:grid-cols-2 xl:grid-cols-3'">
+          <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6" :class="single ? '' : 'sm:grid-cols-2 xl:grid-cols-3'">
             <ModuleCard v-for="m in course.modules" :key="m.id" :course="course" :module="m" />
           </div>
         </section>
