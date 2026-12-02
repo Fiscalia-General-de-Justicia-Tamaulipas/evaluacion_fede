@@ -5,7 +5,7 @@ Plataforma institucional de capacitación y evaluación para el curso **Delitos 
 ## Stack
 - FastAPI + SQLAlchemy + MySQL
 - Vue 3 + TypeScript + Vue Router + Tailwind CSS 4 + Vite
-- Tipografía Plus Jakarta Sans incluida en el proyecto (sin CDN externo)
+- Tipografías Source Serif 4 (títulos) y Public Sans (texto) incluidas en el proyecto, sin CDN externo
 - pnpm como gestor de paquetes del frontend (no se usa npm)
 - Docker Compose
 
@@ -65,23 +65,26 @@ frontend/src/
   lib/api.ts             Cliente de la API (mismos endpoints que antes)
   lib/store.ts           Sesión del participante y avance (sessionStorage)
   router.ts              Rutas y protecciones (identificación, video completo)
-  style.css              Tokens de identidad (colores) y utilidades
+  style.css              Tokens de identidad (grises, tipografía) y utilidades
   components/            Encabezado, barra móvil, reproductor, tarjetas…
   views/                 Inicio, Ingresar, Contenido temático, Módulos, Video, Evaluación, Registro
 ```
 
-Los colores están en el bloque `@theme` de `frontend/src/style.css`:
+Los tokens están en el bloque `@theme` de `frontend/src/style.css`. El diseño es monocromático, en escala de grises:
 
 | Token | Uso |
 |---|---|
-| `ink` | Grises institucionales de los logotipos (texto y logos) |
-| `primary` | Turquesa: botones, enlaces, progreso |
-| `navy` | Azul marino: fondos de contraste, encabezados y pie |
-| `amber` / `coral` / `sky` | Acentos: logros, llamadas de atención, variedad en mosaicos |
+| `ink-50` … `ink-200` | Fondos suaves, líneas y bordes finos |
+| `ink-300` … `ink-600` | Texto secundario, numeración, etiquetas (`ink-600` es el gris de los logotipos) |
+| `ink-700` … `ink-950` | Texto principal, botones, bloques en carbón (portada, encabezados de curso, pie) |
+| `paper` | Fondo blanco cálido de secciones alternas y documentos |
+| `font-serif` / `font-sans` | Source Serif 4 para títulos y cifras; Public Sans para el texto |
 
-La paleta es multicolor a propósito: ningún color domina, para que la plataforma de una fiscalía electoral no se asocie con un partido político.
+No se usan colores de acento: el estado de un módulo se distingue por relleno (contorno → sólido), no por color. Así la plataforma no se asocia con ningún partido político.
 
-Las ilustraciones (urna, Constitución, credencial) son SVG propios en `frontend/src/components/art/`. Para usar una foto institucional como portada del curso, colócala en `frontend/public/` y asígnala en `cover` dentro de `frontend/src/data/catalog.ts`.
+Utilidades propias (en el mismo archivo): `btn-primary`, `btn-outline`, `btn-ghost`, `btn-light`, `btn-outline-light`, `card`, `kicker` (etiqueta en versalitas), `tag` (fundamento legal), `section-title`, `bg-hatch` (trama de los bloques oscuros) y `logo-invert`.
+
+El escudo de los logotipos se usa como marca de agua (`components/SealMark.vue`). Para usar una foto institucional como portada del curso, colócala en `frontend/public/` y asígnala en `cover` dentro de `frontend/src/data/catalog.ts`; se muestra en escala de grises.
 
 ## Video
 Reemplaza `frontend/public/curso-modulo1.mp4` por el video institucional real conservando el nombre, o cambia `video.src` del módulo en `frontend/src/data/catalog.ts`. Usa MP4 con H.264 + AAC para que se reproduzca en todos los navegadores, incluido iPhone.

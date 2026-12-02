@@ -6,18 +6,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
-  ClipboardCheck,
   Grid3x3,
-  ListChecks,
   LoaderCircle,
   RefreshCw,
   Send,
-  Undo2,
   X,
 } from '@lucide/vue';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
-import BallotBoxArt from '../components/art/BallotBoxArt.vue';
+import { roman } from '../lib/topics';
 import { moduleKey, useSession } from '../lib/store';
 import { api, ApiError, type Question } from '../lib/api';
 
@@ -124,9 +120,6 @@ async function finish() {
   }
 }
 
-// Colores de las letras de opción (A, B, C, D…).
-const letterTones = ['bg-primary-500 text-white', 'bg-coral-500 text-white', 'bg-amber-400 text-navy-950', 'bg-sky-500 text-white', 'bg-navy-600 text-white'];
-
 function onKey(e: KeyboardEvent) {
   if (phase.value !== 'exam' || confirmOpen.value || !q.value) return;
   if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
@@ -147,135 +140,119 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="min-h-[calc(100dvh-4rem)] bg-sand">
-    <!-- INTRO -->
-    <section v-if="phase === 'intro'" class="mx-auto max-w-3xl px-4 py-8 sm:py-14">
-      <div class="animate-fade-up overflow-hidden rounded-[2rem] bg-white shadow-lift">
-        <div class="relative isolate grid items-end gap-4 overflow-hidden bg-primary-500 px-6 pt-8 text-white sm:grid-cols-[1fr_200px] sm:px-10">
-          <div class="absolute -top-16 -left-16 -z-10 size-60 rounded-full bg-primary-400" />
-          <div class="bg-dots absolute top-4 right-4 -z-10 size-24 text-white/30" />
-          <div class="pb-8">
-            <span class="chip bg-white/20 text-white"><ClipboardCheck :size="14" /> Evaluación · Módulo {{ mod.number }}</span>
-            <h1 class="mt-4 text-2xl leading-tight font-extrabold !text-white sm:text-3xl">{{ mod.title }}</h1>
-          </div>
-          <BallotBoxArt compact class="hidden w-full translate-y-3 sm:block" />
+  <div class="min-h-[calc(100dvh-4rem)] bg-paper">
+    <!-- INSTRUCCIONES -->
+    <section v-if="phase === 'intro'" class="mx-auto max-w-3xl px-4 py-10 sm:py-16">
+      <div class="animate-fade-up border border-ink-200 bg-white shadow-doc">
+        <div class="relative isolate overflow-hidden bg-ink-950 px-7 py-9 text-white sm:px-10">
+          <div class="bg-hatch absolute inset-0 -z-10" />
+          <p class="kicker !text-white/50">Evaluación · Módulo {{ roman(mod.number) }}</p>
+          <h1 class="mt-4 font-serif text-2xl leading-tight font-semibold !text-white sm:text-3xl">{{ mod.title }}</h1>
         </div>
-        <div class="p-6 sm:p-10">
-          <div class="flex items-center gap-3 rounded-3xl bg-sand p-4">
-            <span class="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary-400 to-primary-600 font-extrabold text-white">{{ session.initials.value }}</span>
+        <div class="p-7 sm:p-10">
+          <div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-ink-200 pb-5">
             <div class="min-w-0">
-              <p class="text-xs font-bold text-navy-400">Se registrará a nombre de</p>
-              <p class="truncate font-extrabold text-navy-900">{{ session.fullName.value }}</p>
+              <p class="kicker">Se registrará a nombre de</p>
+              <p class="mt-1 font-serif text-xl font-semibold text-ink-950">{{ session.fullName.value }}</p>
             </div>
-            <RouterLink :to="{ name: 'login' }" class="ml-auto shrink-0 text-xs font-bold text-coral-600 hover:underline">¿No eres tú?</RouterLink>
+            <RouterLink :to="{ name: 'login' }" class="text-xs font-semibold text-ink-600 underline underline-offset-4 hover:text-ink-950">Cambiar participante</RouterLink>
           </div>
-          <h2 class="mt-8 text-lg font-extrabold">Antes de comenzar</h2>
-          <ul class="mt-4 grid gap-3 sm:grid-cols-3">
-            <li class="rounded-3xl bg-primary-50 p-4 text-sm leading-6 text-navy-800">
-              <span class="grid size-10 place-items-center rounded-xl bg-primary-500 text-white"><ListChecks :size="20" /></span>
-              <p class="mt-3"><b>{{ mod.evaluation.questions }} reactivos</b> de opción múltiple, uno por pantalla.</p>
-            </li>
-            <li class="rounded-3xl bg-coral-50 p-4 text-sm leading-6 text-navy-800">
-              <span class="grid size-10 place-items-center rounded-xl bg-coral-500 text-white"><Undo2 :size="20" /></span>
-              <p class="mt-3"><b>Puedes regresar</b> y cambiar tus respuestas antes de enviar.</p>
-            </li>
-            <li class="rounded-3xl bg-amber-50 p-4 text-sm leading-6 text-navy-800">
-              <span class="grid size-10 place-items-center rounded-xl bg-amber-400 text-navy-950"><Send :size="20" /></span>
-              <p class="mt-3"><b>Un solo envío</b>, al responder todas las preguntas.</p>
-            </li>
-          </ul>
-          <p v-if="error" class="mt-6 flex gap-2 rounded-2xl bg-coral-50 p-3 text-sm font-semibold text-coral-700"><AlertTriangle :size="16" class="mt-0.5 shrink-0" /> {{ error }}</p>
-          <div class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <p class="kicker mt-8">Instrucciones</p>
+          <ol class="mt-4 space-y-4">
+            <li class="flex gap-4"><span class="font-serif text-lg text-ink-400">I.</span><p class="leading-7 text-ink-700">La evaluación consta de <b>{{ mod.evaluation.questions }} reactivos</b> de opción múltiple, presentados uno por pantalla.</p></li>
+            <li class="flex gap-4"><span class="font-serif text-lg text-ink-400">II.</span><p class="leading-7 text-ink-700">Puede regresar a preguntas anteriores y modificar sus respuestas antes del envío.</p></li>
+            <li class="flex gap-4"><span class="font-serif text-lg text-ink-400">III.</span><p class="leading-7 text-ink-700">El envío es único y requiere que todas las preguntas estén contestadas.</p></li>
+          </ol>
+          <p v-if="error" class="mt-6 flex gap-2 border-l-2 border-ink-900 bg-ink-50 px-4 py-3 text-sm font-semibold text-ink-900"><AlertTriangle :size="16" class="mt-0.5 shrink-0" /> {{ error }}</p>
+          <div class="mt-10 flex flex-col-reverse gap-3 border-t border-ink-200 pt-6 sm:flex-row sm:justify-end">
             <RouterLink :to="{ name: 'player', params }" class="btn-ghost">Volver al video</RouterLink>
-            <button class="btn-primary !min-h-14 !px-8 text-base" @click="start">Comenzar evaluación <ArrowRight :size="18" /></button>
+            <button class="btn-primary !min-h-12 !px-7" @click="start">Iniciar evaluación <ArrowRight :size="16" /></button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- CARGANDO / ERROR -->
-    <section v-else-if="phase === 'loading'" class="grid min-h-[60dvh] place-items-center text-navy-400">
-      <div class="flex flex-col items-center gap-3 font-semibold"><LoaderCircle :size="40" class="animate-spin text-primary-500" /> Preparando evaluación…</div>
+    <section v-else-if="phase === 'loading'" class="grid min-h-[60dvh] place-items-center text-ink-500">
+      <div class="flex flex-col items-center gap-3 text-sm"><LoaderCircle :size="32" class="animate-spin text-ink-900" /> Preparando evaluación…</div>
     </section>
     <section v-else-if="phase === 'error'" class="mx-auto max-w-md px-4 py-16 text-center">
-      <span class="mx-auto grid size-16 place-items-center rounded-3xl bg-coral-100 text-coral-600"><AlertTriangle :size="32" /></span>
-      <h1 class="mt-5 text-xl font-extrabold">No se pudo cargar la evaluación</h1>
+      <AlertTriangle :size="34" class="mx-auto text-ink-900" />
+      <h1 class="mt-4 text-2xl font-semibold">No se pudo cargar la evaluación</h1>
       <p class="mt-2 text-ink-600">{{ error }}</p>
       <button class="btn-primary mt-6" @click="retry"><RefreshCw :size="16" /> Reintentar</button>
     </section>
 
     <!-- EXAMEN -->
     <template v-else-if="q">
-      <div class="sticky top-16 z-30 border-b border-navy-100 bg-white/95 backdrop-blur md:top-20">
-        <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6">
-          <span class="hidden size-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-navy-950 sm:grid"><ClipboardCheck :size="20" /></span>
+      <div class="sticky top-16 z-30 border-b border-ink-200 bg-white md:top-[76px]">
+        <div class="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3 sm:px-6">
           <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-bold text-navy-500">Módulo {{ mod.number }} · {{ mod.title }}</p>
-            <div class="mt-2 h-2 overflow-hidden rounded-full bg-navy-50">
-              <div class="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-600 transition-all duration-500" :style="{ width: `${pctAnswered}%` }" />
-            </div>
+            <p class="truncate text-xs font-semibold tracking-wider text-ink-500 uppercase">Módulo {{ roman(mod.number) }} · {{ mod.title }}</p>
+            <div class="mt-2 h-1 bg-ink-100"><div class="h-full bg-ink-900 transition-all duration-500" :style="{ width: `${pctAnswered}%` }" /></div>
           </div>
-          <p class="shrink-0 rounded-full bg-primary-50 px-3 py-1 text-sm font-extrabold text-primary-700 tabular-nums">{{ answered }}/{{ total }}</p>
+          <p class="shrink-0 font-serif text-lg font-semibold text-ink-950 tabular-nums">{{ answered }}<span class="text-ink-400">/{{ total }}</span></p>
         </div>
       </div>
 
-      <div class="mx-auto grid max-w-6xl gap-6 px-4 pt-6 pb-32 sm:px-6 md:pt-10 lg:grid-cols-[minmax(0,1fr)_290px] lg:pb-16">
+      <div class="mx-auto grid max-w-6xl gap-8 px-4 pt-8 pb-32 sm:px-6 md:pt-12 lg:grid-cols-[minmax(0,1fr)_280px] lg:pb-16">
         <section class="min-w-0">
           <Transition name="slide" mode="out-in">
-            <div :key="q.id" class="relative overflow-hidden rounded-[2rem] bg-white p-5 shadow-soft sm:p-8 md:p-10">
-              <div class="bg-dots absolute -top-2 -right-2 size-24 text-navy-100" />
-              <span class="chip relative bg-navy-800 text-white">Pregunta {{ progress.current + 1 }} de {{ total }}</span>
-              <h1 class="relative mt-5 text-lg leading-8 font-extrabold sm:text-xl md:text-2xl md:leading-10">{{ q.text }}</h1>
-              <div class="relative mt-8 space-y-3" role="radiogroup" :aria-label="`Opciones de la pregunta ${q.number}`">
+            <div :key="q.id" class="border border-ink-200 bg-white p-6 shadow-doc sm:p-10">
+              <div class="flex items-baseline gap-4 border-b border-ink-200 pb-5">
+                <span class="font-serif text-4xl font-semibold text-ink-950">{{ String(progress.current + 1).padStart(2, '0') }}</span>
+                <span class="kicker">Pregunta {{ progress.current + 1 }} de {{ total }}</span>
+              </div>
+              <h1 class="mt-6 font-serif text-xl leading-9 font-medium sm:text-2xl sm:leading-10">{{ q.text }}</h1>
+              <div class="mt-8 space-y-3" role="radiogroup" :aria-label="`Opciones de la pregunta ${q.number}`">
                 <button
-                  v-for="(o, i) in q.options"
+                  v-for="o in q.options"
                   :key="o.id"
                   role="radio"
                   :aria-checked="progress.answers[q.id] === o.id"
-                  class="flex w-full items-center gap-4 rounded-2xl border-2 p-3 pr-4 text-left transition active:scale-[0.99] sm:p-4"
-                  :class="
-                    progress.answers[q.id] === o.id
-                      ? 'border-primary-500 bg-primary-50 shadow-lg shadow-primary-500/10'
-                      : 'border-navy-50 bg-white hover:border-navy-100 hover:bg-sand'
-                  "
+                  class="flex w-full items-center gap-4 rounded-[3px] border p-3 pr-4 text-left transition sm:p-4"
+                  :class="progress.answers[q.id] === o.id ? 'border-ink-950 bg-ink-950 text-white' : 'border-ink-300 bg-white hover:border-ink-900'"
                   @click="select(o.id)"
                 >
-                  <span class="grid size-11 shrink-0 place-items-center rounded-xl text-base font-extrabold uppercase transition" :class="progress.answers[q.id] === o.id ? 'bg-primary-500 text-white' : letterTones[i % letterTones.length]">
-                    <Check v-if="progress.answers[q.id] === o.id" :size="20" :stroke-width="3" />
+                  <span
+                    class="grid size-9 shrink-0 place-items-center rounded-[2px] border font-serif text-base font-semibold uppercase"
+                    :class="progress.answers[q.id] === o.id ? 'border-white bg-white text-ink-950' : 'border-ink-300 text-ink-600'"
+                  >
+                    <Check v-if="progress.answers[q.id] === o.id" :size="18" :stroke-width="2.5" />
                     <template v-else>{{ o.letter }}</template>
                   </span>
-                  <span class="text-[15px] leading-6 font-semibold text-navy-800 md:text-base">{{ o.text }}</span>
+                  <span class="text-[15px] leading-6 md:text-base" :class="progress.answers[q.id] === o.id ? 'text-white' : 'text-ink-800'">{{ o.text }}</span>
                 </button>
               </div>
-              <p class="relative mt-6 hidden text-xs font-semibold text-navy-300 md:block">
-                Atajos: <kbd class="rounded border border-navy-100 px-1 font-mono">A</kbd>–<kbd class="rounded border border-navy-100 px-1 font-mono">D</kbd> para elegir,
-                <kbd class="rounded border border-navy-100 px-1 font-mono">←</kbd> <kbd class="rounded border border-navy-100 px-1 font-mono">→</kbd> para navegar.
+              <p class="mt-6 hidden text-xs text-ink-400 md:block">
+                Atajos: <kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">A</kbd>–<kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">D</kbd> para elegir,
+                <kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">←</kbd> <kbd class="rounded-[2px] border border-ink-300 px-1 font-mono">→</kbd> para navegar.
               </p>
             </div>
           </Transition>
 
           <div class="mt-6 hidden items-center justify-between md:flex">
             <button class="btn-outline" :disabled="progress.current === 0" @click="go(progress.current - 1)"><ArrowLeft :size="16" /> Anterior</button>
-            <button class="btn-primary !min-h-12 !px-7" :disabled="progress.answers[q.id] == null" @click="nextOrFinish">
+            <button class="btn-primary !px-7" :disabled="progress.answers[q.id] == null" @click="nextOrFinish">
               {{ isLast ? 'Revisar y enviar' : 'Siguiente' }} <ArrowRight :size="16" />
             </button>
           </div>
         </section>
 
         <aside class="hidden lg:sticky lg:top-48 lg:block lg:self-start">
-          <div class="card p-5">
-            <p class="font-extrabold text-navy-900">Mapa de preguntas</p>
-            <div class="mt-4 grid grid-cols-5 gap-2">
+          <div class="card">
+            <div class="border-b border-ink-200 px-5 py-4"><p class="kicker">Índice de preguntas</p></div>
+            <div class="grid grid-cols-5 gap-1.5 p-5">
               <button
                 v-for="(item, i) in questions"
                 :key="item.id"
-                class="aspect-square rounded-xl text-sm font-extrabold transition"
+                class="aspect-square rounded-[2px] border text-sm font-semibold transition"
                 :class="
                   i === progress.current
-                    ? 'bg-navy-800 text-white ring-2 ring-navy-800 ring-offset-2'
+                    ? 'border-ink-950 bg-white text-ink-950 ring-2 ring-ink-950'
                     : progress.answers[item.id] != null
-                      ? 'bg-primary-500 text-white hover:bg-primary-600'
-                      : 'bg-sand text-navy-400 hover:bg-navy-50'
+                      ? 'border-ink-900 bg-ink-900 text-white hover:bg-ink-700'
+                      : 'border-ink-200 text-ink-400 hover:border-ink-500'
                 "
                 :aria-label="`Ir a la pregunta ${i + 1}`"
                 @click="go(i)"
@@ -283,67 +260,62 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                 {{ i + 1 }}
               </button>
             </div>
-            <div class="mt-4 flex gap-4 text-xs font-semibold text-navy-400">
-              <span class="flex items-center gap-1.5"><span class="size-3 rounded bg-primary-500" /> Contestada</span>
-              <span class="flex items-center gap-1.5"><span class="size-3 rounded bg-sand ring-1 ring-navy-100" /> Pendiente</span>
+            <div class="flex gap-4 px-5 text-xs text-ink-500">
+              <span class="flex items-center gap-1.5"><span class="size-3 bg-ink-900" /> Contestada</span>
+              <span class="flex items-center gap-1.5"><span class="size-3 border border-ink-300" /> Pendiente</span>
             </div>
-            <button class="btn-coral mt-5 w-full" :disabled="answered !== total" @click="confirmOpen = true"><Send :size="16" /> Enviar evaluación</button>
+            <div class="p-5"><button class="btn-primary w-full" :disabled="answered !== total" @click="confirmOpen = true"><Send :size="15" /> Enviar evaluación</button></div>
           </div>
         </aside>
       </div>
 
       <!-- Barra inferior (móvil) -->
-      <div class="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-navy-100 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_-12px_rgb(26_35_71/0.15)] backdrop-blur md:hidden">
+      <div class="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-white px-4 pt-3 md:hidden">
         <div class="flex items-center gap-2">
           <button class="btn-outline !px-3" :disabled="progress.current === 0" aria-label="Anterior" @click="go(progress.current - 1)"><ArrowLeft :size="18" /></button>
-          <button class="btn-outline !px-3" aria-label="Mapa de preguntas" @click="mapOpen = true"><Grid3x3 :size="18" /></button>
+          <button class="btn-outline !px-3" aria-label="Índice de preguntas" @click="mapOpen = true"><Grid3x3 :size="18" /></button>
           <button class="btn-primary flex-1" :disabled="progress.answers[q.id] == null" @click="nextOrFinish">
             {{ isLast ? 'Revisar y enviar' : 'Siguiente' }} <ArrowRight :size="16" />
           </button>
         </div>
       </div>
 
-      <!-- Hoja del mapa (móvil) y diálogo de confirmación -->
+      <!-- Índice (móvil) y confirmación -->
       <Transition name="page">
-        <div v-if="mapOpen || confirmOpen" class="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/50 backdrop-blur-sm sm:items-center sm:p-4" @click.self="mapOpen = confirmOpen = false">
-          <div v-if="mapOpen" class="pb-safe w-full rounded-t-[2rem] bg-white p-6">
+        <div v-if="mapOpen || confirmOpen" class="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/60 sm:items-center sm:p-4" @click.self="mapOpen = confirmOpen = false">
+          <div v-if="mapOpen" class="pb-safe w-full border-t border-ink-200 bg-white p-6">
             <div class="flex items-center justify-between">
-              <p class="font-extrabold text-navy-900">Mapa de preguntas</p>
-              <button class="grid size-9 place-items-center rounded-full bg-sand" aria-label="Cerrar" @click="mapOpen = false"><X :size="18" /></button>
+              <p class="kicker">Índice de preguntas</p>
+              <button class="grid size-9 place-items-center border border-ink-200" aria-label="Cerrar" @click="mapOpen = false"><X :size="16" /></button>
             </div>
-            <div class="mt-4 grid grid-cols-5 gap-2.5">
+            <div class="mt-5 grid grid-cols-5 gap-2">
               <button
                 v-for="(item, i) in questions"
                 :key="item.id"
-                class="aspect-square rounded-2xl text-base font-extrabold"
-                :class="i === progress.current ? 'bg-navy-800 text-white' : progress.answers[item.id] != null ? 'bg-primary-500 text-white' : 'bg-sand text-navy-400'"
+                class="aspect-square rounded-[2px] border text-base font-semibold"
+                :class="i === progress.current ? 'border-ink-950 ring-2 ring-ink-950' : progress.answers[item.id] != null ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 text-ink-400'"
                 @click="go(i)"
               >
                 {{ i + 1 }}
               </button>
             </div>
-            <p class="mt-4 text-sm font-semibold text-navy-400">{{ answered }} de {{ total }} contestadas</p>
+            <p class="mt-4 text-sm text-ink-500">{{ answered }} de {{ total }} contestadas</p>
           </div>
 
-          <div v-else role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="pb-safe w-full max-w-md rounded-t-[2rem] bg-white p-6 sm:rounded-[2rem] sm:p-8">
-            <span class="grid size-14 place-items-center rounded-2xl" :class="unanswered.length ? 'bg-coral-100 text-coral-600' : 'bg-primary-100 text-primary-600'">
-              <AlertTriangle v-if="unanswered.length" :size="26" />
-              <CheckCircle2 v-else :size="26" />
-            </span>
-            <h2 id="confirm-title" class="mt-4 text-xl font-extrabold">
-              {{ unanswered.length ? 'Faltan preguntas por contestar' : '¿Enviar tu evaluación?' }}
-            </h2>
-            <p class="mt-2 leading-7 text-ink-600">
-              <template v-if="unanswered.length">Responde todas las preguntas para poder enviar.</template>
-              <template v-else>Contestaste las {{ total }} preguntas. Una vez enviada, ya no podrás modificar tus respuestas.</template>
+          <div v-else role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="pb-safe w-full max-w-md border border-ink-200 bg-white p-7 sm:p-8">
+            <p class="kicker">Confirmación</p>
+            <h2 id="confirm-title" class="mt-3 text-2xl font-semibold">{{ unanswered.length ? 'Faltan preguntas por contestar' : '¿Enviar la evaluación?' }}</h2>
+            <p class="mt-3 leading-7 text-ink-600">
+              <template v-if="unanswered.length">Debe responder todas las preguntas para poder enviar.</template>
+              <template v-else>Se contestaron las {{ total }} preguntas. Una vez enviada, no será posible modificar las respuestas.</template>
             </p>
             <div v-if="unanswered.length" class="mt-4 flex flex-wrap gap-2">
               <button v-for="u in unanswered" :key="u.x.id" class="btn-outline !min-h-9 !px-3" @click="go(u.i); confirmOpen = false">Pregunta {{ u.i + 1 }}</button>
             </div>
-            <p v-if="error" class="mt-4 flex gap-2 rounded-2xl bg-coral-50 p-3 text-sm font-semibold text-coral-700"><AlertTriangle :size="16" class="mt-0.5 shrink-0" /> {{ error }}</p>
-            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <p v-if="error" class="mt-4 flex gap-2 border-l-2 border-ink-900 bg-ink-50 px-4 py-3 text-sm font-semibold text-ink-900"><AlertTriangle :size="16" class="mt-0.5 shrink-0" /> {{ error }}</p>
+            <div class="mt-7 flex flex-col-reverse gap-3 border-t border-ink-200 pt-6 sm:flex-row sm:justify-end">
               <button class="btn-ghost" @click="confirmOpen = false">Seguir revisando</button>
-              <button v-if="!unanswered.length" class="btn-primary !min-h-12" :disabled="submitting" @click="finish">
+              <button v-if="!unanswered.length" class="btn-primary" :disabled="submitting" @click="finish">
                 <LoaderCircle v-if="submitting" :size="16" class="animate-spin" />
                 {{ submitting ? 'Enviando…' : 'Enviar evaluación' }}
               </button>

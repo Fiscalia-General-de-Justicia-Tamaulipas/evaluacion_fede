@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowRight, Award, CalendarCheck, Hash, Layers, Printer, UserRound, UserRoundPlus } from '@lucide/vue';
+import { ArrowRight, Check, Printer, UserRoundPlus } from '@lucide/vue';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { moduleKey, useSession } from '../lib/store';
 import { formatDate } from '../lib/format';
+import { roman } from '../lib/topics';
+import SealMark from '../components/SealMark.vue';
 
 const router = useRouter();
 const { course, module } = useCurrentCourse();
@@ -12,15 +14,6 @@ const mod = computed(() => module.value!);
 const session = useSession();
 const progress = session.peek(moduleKey(course.value.id, mod.value.id));
 const nextModule = computed(() => course.value.modules.find((m) => m.number === mod.value.number + 1));
-
-// Confeti decorativo (posiciones fijas para que no cambie en cada render).
-const confetti = Array.from({ length: 26 }, (_, i) => ({
-  left: `${(i * 37) % 100}%`,
-  delay: `${(i % 9) * 0.18}s`,
-  color: ['#12a497', '#ef5543', '#fbb738', '#2a8fe0', '#2f408a'][i % 5],
-  rotate: `${(i * 53) % 360}deg`,
-  w: i % 3 === 0 ? 8 : 12,
-}));
 
 function newParticipant() {
   session.signOut();
@@ -30,80 +23,63 @@ const print = () => window.print();
 </script>
 
 <template>
-  <section class="relative isolate overflow-hidden bg-sand px-4 py-10 sm:px-6 sm:py-16">
-    <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 overflow-hidden print:hidden" aria-hidden="true">
-      <span
-        v-for="(c, i) in confetti"
-        :key="i"
-        class="confetti absolute top-0 block h-3 rounded-sm"
-        :style="{ left: c.left, animationDelay: c.delay, background: c.color, transform: `rotate(${c.rotate})`, width: `${c.w}px` }"
-      />
-    </div>
-
-    <div class="mx-auto max-w-3xl text-center">
-      <span class="mx-auto grid size-24 animate-fade-up place-items-center rounded-full bg-amber-400 shadow-xl shadow-amber-500/40 ring-8 ring-white">
-        <Award :size="46" class="text-navy-950" />
+  <section class="bg-paper px-4 py-10 sm:px-6 sm:py-16 print:bg-white print:p-0">
+    <div class="mx-auto max-w-3xl text-center print:hidden">
+      <span class="mx-auto grid size-14 animate-fade-up place-items-center rounded-full border-2 border-ink-900">
+        <Check :size="26" :stroke-width="2.5" class="text-ink-900" />
       </span>
-      <p class="eyebrow mt-6 justify-center text-coral-500">Evaluación registrada</p>
-      <h1 class="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">¡Concluiste el Módulo {{ mod.number }}!</h1>
-      <p class="mx-auto mt-4 max-w-lg text-lg text-ink-600">Tu participación quedó registrada de forma exitosa en la plataforma institucional.</p>
+      <p class="kicker mt-6">Evaluación registrada</p>
+      <h1 class="mt-3 text-3xl font-semibold sm:text-4xl">Módulo {{ roman(mod.number) }} concluido</h1>
+      <p class="mx-auto mt-3 max-w-lg text-ink-600">Su participación quedó registrada en la plataforma institucional.</p>
     </div>
 
     <!-- Comprobante -->
-    <div class="relative mx-auto mt-10 max-w-3xl rounded-[2rem] bg-white p-3 shadow-lift print:shadow-none">
-      <div class="rounded-[1.6rem] border-2 border-dashed border-primary-200 p-6 sm:p-10">
-        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-navy-50 pb-6">
-          <div class="flex items-center gap-4">
-            <img src="/logo_fgjtam.png" alt="FGJ Tamaulipas" class="h-11 w-auto" />
-            <img src="/logo_fede.png" alt="FEDE Tamaulipas" class="h-11 w-auto" />
+    <article class="relative isolate mx-auto mt-10 max-w-3xl overflow-hidden border border-ink-300 bg-white p-2 shadow-doc print:mt-0 print:shadow-none">
+      <div class="relative border border-ink-200 px-7 py-9 sm:px-12 sm:py-12">
+        <SealMark class="absolute top-1/2 left-1/2 -z-10 h-[70%] -translate-x-1/2 -translate-y-1/2 opacity-[0.05]" />
+        <div class="flex flex-wrap items-center justify-between gap-5 border-b-2 border-ink-900 pb-6">
+          <div class="flex items-center gap-5">
+            <img src="/logo_fgjtam.png" alt="FGJ Tamaulipas" class="h-12 w-auto" />
+            <span class="h-9 w-px bg-ink-200" />
+            <img src="/logo_fede.png" alt="FEDE Tamaulipas" class="h-12 w-auto" />
           </div>
-          <span class="chip bg-primary-500 text-white">Comprobante de participación</span>
+          <div class="text-right">
+            <p class="kicker">Comprobante de participación</p>
+            <p class="mt-1 font-serif text-sm text-ink-600">Folio <span class="font-semibold text-ink-950 tabular-nums">{{ progress.evaluationId ?? '—' }}</span></p>
+          </div>
         </div>
-        <p class="mt-6 text-xs font-extrabold tracking-wider text-navy-400 uppercase">Participante</p>
-        <p class="mt-1 text-2xl font-extrabold text-navy-900 sm:text-3xl">{{ session.fullName.value }}</p>
-        <p class="mt-2 text-ink-600">Envió la evaluación del curso <b class="text-navy-800">{{ course.title }}</b>.</p>
 
-        <dl class="mt-8 grid gap-3 sm:grid-cols-3">
-          <div class="rounded-2xl bg-primary-50 p-4">
-            <dt class="flex items-center gap-1.5 text-xs font-bold text-primary-700"><Layers :size="14" /> Módulo</dt>
-            <dd class="mt-1 font-extrabold text-navy-900">{{ mod.number }}. {{ mod.title }}</dd>
+        <p class="kicker mt-10 text-center">Participante</p>
+        <p class="mt-3 text-center font-serif text-3xl font-semibold text-ink-950 sm:text-4xl">{{ session.fullName.value }}</p>
+        <p class="mx-auto mt-5 max-w-xl text-center leading-7 text-ink-600">
+          Envió la evaluación del <b class="text-ink-900">Módulo {{ roman(mod.number) }}. {{ mod.title }}</b>, del curso
+          <i class="font-serif">{{ course.title }}</i>.
+        </p>
+
+        <dl class="mt-10 grid border-t border-ink-200 sm:grid-cols-3 sm:divide-x sm:divide-ink-200">
+          <div class="py-4 sm:px-4 sm:first:pl-0">
+            <dt class="kicker">Fecha de envío</dt>
+            <dd class="mt-1 text-sm font-semibold text-ink-950">{{ progress.completedAt ? formatDate(progress.completedAt) : '—' }}</dd>
           </div>
-          <div class="rounded-2xl bg-coral-50 p-4">
-            <dt class="flex items-center gap-1.5 text-xs font-bold text-coral-600"><CalendarCheck :size="14" /> Fecha de envío</dt>
-            <dd class="mt-1 font-extrabold text-navy-900">{{ progress.completedAt ? formatDate(progress.completedAt) : '—' }}</dd>
+          <div class="py-4 sm:px-4">
+            <dt class="kicker">Módulo</dt>
+            <dd class="mt-1 text-sm font-semibold text-ink-950">{{ roman(mod.number) }} de {{ course.modules.length }}</dd>
           </div>
-          <div class="rounded-2xl bg-amber-50 p-4">
-            <dt class="flex items-center gap-1.5 text-xs font-bold text-amber-700"><Hash :size="14" /> Folio de evaluación</dt>
-            <dd class="mt-1 font-extrabold text-navy-900 tabular-nums">{{ progress.evaluationId ?? '—' }}</dd>
+          <div class="py-4 sm:px-4">
+            <dt class="kicker">Emite</dt>
+            <dd class="mt-1 text-sm font-semibold text-ink-950">FEDE Tamaulipas</dd>
           </div>
         </dl>
-        <p class="mt-6 flex items-center gap-2 text-xs text-navy-400"><UserRound :size="14" /> {{ course.issuer }}</p>
       </div>
-    </div>
+    </article>
 
     <div class="mx-auto mt-8 flex max-w-3xl flex-col gap-3 sm:flex-row sm:justify-center print:hidden">
-      <RouterLink v-if="nextModule" :to="{ name: 'player', params: { courseId: course.id, moduleId: nextModule.id } }" class="btn-primary !min-h-13">
+      <RouterLink v-if="nextModule" :to="{ name: 'player', params: { courseId: course.id, moduleId: nextModule.id } }" class="btn-primary">
         Siguiente módulo <ArrowRight :size="16" />
       </RouterLink>
-      <RouterLink v-else :to="{ name: 'modules', params: { courseId: course.id } }" class="btn-primary !min-h-13">Ver mis módulos <ArrowRight :size="16" /></RouterLink>
-      <button class="btn-outline !min-h-13" @click="print"><Printer :size="16" /> Imprimir comprobante</button>
-      <button class="btn-ghost !min-h-13" @click="newParticipant"><UserRoundPlus :size="16" /> Registrar otro participante</button>
+      <RouterLink v-else :to="{ name: 'modules', params: { courseId: course.id } }" class="btn-primary">Ver módulos <ArrowRight :size="16" /></RouterLink>
+      <button class="btn-outline" @click="print"><Printer :size="16" /> Imprimir comprobante</button>
+      <button class="btn-ghost" @click="newParticipant"><UserRoundPlus :size="16" /> Registrar otro participante</button>
     </div>
   </section>
 </template>
-
-<style scoped>
-.confetti {
-  animation: fall 3.2s cubic-bezier(0.3, 0.6, 0.4, 1) both;
-}
-@keyframes fall {
-  from {
-    opacity: 1;
-    translate: 0 -40px;
-  }
-  to {
-    opacity: 0;
-    translate: 0 320px;
-  }
-}
-</style>

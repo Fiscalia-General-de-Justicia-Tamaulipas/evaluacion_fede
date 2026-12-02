@@ -28,7 +28,7 @@ const active = '!text-ink-950 after:absolute after:inset-x-0 after:bottom-0 afte
     <!-- Franja institucional -->
     <div v-if="!focus" class="bg-ink-900 text-white/70">
       <div class="mx-auto flex h-8 max-w-7xl items-center justify-between gap-4 px-4 text-[11px] tracking-[0.14em] uppercase sm:px-6">
-        <span class="truncate">Fiscalía General de Justicia del Estado de Tamaulipas</span>
+        <span class="truncate"><span class="sm:hidden">FGJ Tamaulipas · Capacitación</span><span class="hidden sm:inline">Fiscalía General de Justicia del Estado de Tamaulipas</span></span>
         <span class="hidden shrink-0 md:block">Capacitación institucional</span>
       </div>
     </div>

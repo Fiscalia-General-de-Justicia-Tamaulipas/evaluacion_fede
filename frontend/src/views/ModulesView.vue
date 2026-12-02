@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Check, FileCheck2, Lightbulb, ListChecks, MonitorPlay, UserRoundCheck } from '@lucide/vue';
+import { Check } from '@lucide/vue';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { moduleKey, useSession } from '../lib/store';
+import { roman } from '../lib/topics';
 import CourseHeader from '../components/CourseHeader.vue';
 import ModuleCard from '../components/ModuleCard.vue';
+import SectionHead from '../components/SectionHead.vue';
 
 const { course } = useCurrentCourse();
 const session = useSession();
@@ -19,10 +21,10 @@ const steps = computed(() => {
   const p = session.peek(moduleKey(course.value.id, active.value.id));
   const loggedIn = !!session.participant.value;
   return [
-    { icon: UserRoundCheck, title: 'Identificación', detail: loggedIn ? session.fullName.value : 'Registra tu nombre completo', done: loggedIn, color: 'bg-primary-500' },
-    { icon: MonitorPlay, title: 'Video completo', detail: p.videoDone ? 'Visto hasta el final' : 'Reproduce el material del módulo', done: p.videoDone, color: 'bg-coral-500' },
-    { icon: ListChecks, title: 'Evaluación', detail: `${active.value.evaluation.questions} reactivos de opción múltiple`, done: !!p.completedAt, color: 'bg-amber-400' },
-    { icon: FileCheck2, title: 'Registro', detail: 'Tu participación queda guardada', done: !!p.completedAt, color: 'bg-sky-500' },
+    { title: 'Identificación', detail: loggedIn ? session.fullName.value : 'Registro del nombre completo', done: loggedIn },
+    { title: 'Material audiovisual', detail: p.videoDone ? 'Reproducción íntegra registrada' : 'Reproducción íntegra del video', done: p.videoDone },
+    { title: 'Evaluación', detail: `${active.value.evaluation.questions} reactivos de opción múltiple`, done: !!p.completedAt },
+    { title: 'Registro', detail: 'Asiento de la participación', done: !!p.completedAt },
   ];
 });
 const currentStep = computed(() => steps.value.findIndex((s) => !s.done));
@@ -32,49 +34,41 @@ const currentStep = computed(() => steps.value.findIndex((s) => !s.done));
   <div>
     <CourseHeader :course="course" />
 
-    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16">
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-10" :class="single ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : ''">
-        <section>
-          <p class="eyebrow"><span class="h-0.5 w-8 bg-primary-500" /> Módulos</p>
-          <h2 class="mt-3 text-2xl font-extrabold sm:text-3xl">Avanza módulo por módulo</h2>
-          <div class="mt-7 grid grid-cols-[minmax(0,1fr)] gap-7" :class="single ? '' : 'sm:grid-cols-2 xl:grid-cols-3'">
-            <ModuleCard v-for="m in course.modules" :key="m.id" v-reveal :course="course" :module="m" />
-          </div>
-        </section>
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+      <SectionHead number="01" label="Módulos del curso" />
+      <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10" :class="single ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-6" :class="single ? '' : 'sm:grid-cols-2 xl:grid-cols-3'">
+          <ModuleCard v-for="m in course.modules" :key="m.id" v-reveal :course="course" :module="m" />
+        </div>
 
-        <aside :class="single ? 'lg:pt-[68px]' : ''">
-          <div v-reveal="100" class="card p-6">
-            <p class="text-xs font-extrabold tracking-wider text-coral-500 uppercase">Tu ruta · Módulo {{ active.number }}</p>
-            <ol class="mt-6">
-              <li v-for="(s, i) in steps" :key="s.title" class="relative flex gap-4 pb-7 last:pb-0">
-                <span v-if="i < steps.length - 1" class="absolute top-12 bottom-1 left-[23px] w-0.5 rounded-full" :class="s.done ? 'bg-primary-300' : 'bg-navy-50'" />
+        <aside>
+          <div v-reveal="80" class="card">
+            <div class="border-b border-ink-200 bg-ink-900 px-6 py-4">
+              <p class="kicker !text-white/70">Ruta de acreditación · Módulo {{ roman(active.number) }}</p>
+            </div>
+            <ol class="p-6">
+              <li v-for="(s, i) in steps" :key="s.title" class="relative flex gap-4 pb-6 last:pb-0">
+                <span v-if="i < steps.length - 1" class="absolute top-9 bottom-0 left-[15px] w-px" :class="s.done ? 'bg-ink-900' : 'bg-ink-200'" />
                 <span
-                  class="relative z-10 grid size-12 shrink-0 place-items-center rounded-2xl transition"
-                  :class="
-                    s.done
-                      ? 'bg-primary-500 text-white'
-                      : i === currentStep
-                        ? [s.color, 'text-white shadow-lg ring-4 ring-white', s.color === 'bg-amber-400' ? '!text-navy-950' : '']
-                        : 'bg-sand text-navy-300'
-                  "
+                  class="relative z-10 grid size-8 shrink-0 place-items-center border text-xs font-semibold"
+                  :class="s.done ? 'border-ink-900 bg-ink-900 text-white' : i === currentStep ? 'border-ink-900 bg-white text-ink-900 ring-4 ring-ink-100' : 'border-ink-200 bg-white text-ink-400'"
                 >
-                  <Check v-if="s.done" :size="22" :stroke-width="3" />
-                  <component :is="s.icon" v-else :size="22" />
+                  <Check v-if="s.done" :size="15" :stroke-width="2.5" />
+                  <template v-else>{{ i + 1 }}</template>
                 </span>
                 <div class="min-w-0 pt-1">
-                  <p class="font-extrabold" :class="s.done || i === currentStep ? 'text-navy-900' : 'text-navy-300'">{{ s.title }}</p>
+                  <p class="font-semibold" :class="s.done || i === currentStep ? 'text-ink-950' : 'text-ink-400'">{{ s.title }}</p>
                   <p class="truncate text-sm text-ink-500">{{ s.detail }}</p>
-                  <span v-if="i === currentStep" class="chip mt-2 bg-coral-50 text-coral-600">Siguiente paso</span>
                 </div>
               </li>
             </ol>
-            <RouterLink v-if="!session.participant.value" :to="{ name: 'login' }" class="btn-primary mt-7 w-full">Ingresar para comenzar</RouterLink>
+            <div v-if="!session.participant.value" class="border-t border-ink-200 p-6">
+              <RouterLink :to="{ name: 'login' }" class="btn-primary w-full">Ingresar para comenzar</RouterLink>
+            </div>
           </div>
-
-          <div v-reveal="200" class="mt-5 flex gap-3 rounded-3xl bg-amber-100 p-5 text-sm leading-6 text-navy-800">
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-navy-950"><Lightbulb :size="20" /></span>
-            <p><b>Consejo:</b> puedes pausar el video y volver más tarde desde esta pestaña; tu avance se conserva.</p>
-          </div>
+          <p class="mt-5 border-l-2 border-ink-900 pl-4 text-sm leading-6 text-ink-600">
+            El video puede pausarse y retomarse desde esta misma pestaña del navegador; el avance se conserva.
+          </p>
         </aside>
       </div>
     </div>

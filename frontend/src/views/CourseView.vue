@@ -1,29 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import {
-  ArrowRight,
-  BookMarked,
-  Building2,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  ClipboardList,
-  Clock,
-  Landmark,
-  Layers,
-  ListChecks,
-  MonitorSmartphone,
-  PlayCircle,
-} from '@lucide/vue';
+import { ArrowRight, Check, ChevronDown, ClipboardList, Minus, PlayCircle } from '@lucide/vue';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { useCourseProgress } from '../composables/useCourseProgress';
 import { useVideoDuration } from '../composables/useVideoDuration';
 import { formatDuration } from '../lib/format';
 import { moduleKey, statusLabel, useSession } from '../lib/store';
-import { topicIcons, tone } from '../lib/theme';
+import { roman, topicIcons } from '../lib/topics';
 import CourseHeader from '../components/CourseHeader.vue';
-import CourseCover from '../components/CourseCover.vue';
+import SectionHead from '../components/SectionHead.vue';
 
 const { course } = useCurrentCourse();
 const session = useSession();
@@ -56,84 +42,63 @@ const legal: Record<string, string> = {
   <div>
     <CourseHeader :course="course" />
 
-    <div class="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div class="min-w-0 space-y-14">
-        <!-- Descripción -->
+    <div class="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div class="min-w-0 space-y-16">
+        <!-- Presentación -->
         <section v-reveal>
-          <p class="eyebrow"><span class="h-0.5 w-8 bg-primary-500" /> Descripción</p>
-          <h2 class="mt-3 text-2xl font-extrabold sm:text-3xl">Acerca de este curso</h2>
-          <p class="mt-4 text-lg leading-8 text-ink-600">{{ course.description }}</p>
-          <ul class="mt-8 grid gap-4 sm:grid-cols-3">
-            <li v-for="(t, i) in allTopics.slice(0, 3)" :key="t.title" class="rounded-3xl p-5" :class="tone(i).soft">
-              <span class="grid size-11 place-items-center rounded-2xl" :class="tone(i).icon"><component :is="topicIcons[t.icon]" :size="22" /></span>
-              <p class="mt-4 font-extrabold text-navy-900">{{ t.title }}</p>
-            </li>
-          </ul>
+          <SectionHead number="01" label="Presentación" />
+          <p class="mt-8 font-serif text-xl leading-9 text-ink-800 sm:text-2xl sm:leading-10">{{ course.description }}</p>
         </section>
 
         <!-- Temario -->
         <section v-reveal>
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p class="eyebrow"><span class="h-0.5 w-8 bg-primary-500" /> Temario</p>
-              <h2 class="mt-3 text-2xl font-extrabold sm:text-3xl">Contenido temático</h2>
-            </div>
-            <p class="rounded-full bg-sand px-4 py-2 text-sm font-bold text-navy-600">
-              {{ course.modules.length }} {{ course.modules.length === 1 ? 'módulo' : 'módulos' }} · {{ allTopics.length }} temas
-            </p>
-          </div>
+          <SectionHead number="02" label="Contenido temático" />
+          <p class="mt-4 text-sm text-ink-500">{{ course.modules.length }} {{ course.modules.length === 1 ? 'módulo' : 'módulos' }} · {{ allTopics.length }} temas</p>
 
-          <div class="mt-7 space-y-5">
-            <article v-for="m in course.modules" :key="m.id" class="card overflow-hidden">
-              <button class="flex w-full items-center gap-4 p-5 text-left sm:p-6" :aria-expanded="open.has(m.id)" @click="toggle(m.id)">
-                <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-navy-800 text-xl font-extrabold text-white">{{ m.number }}</span>
+          <div class="mt-6 border-t-2 border-ink-900">
+            <article v-for="m in course.modules" :key="m.id" class="border-b border-ink-200">
+              <button class="flex w-full items-center gap-5 py-6 text-left" :aria-expanded="open.has(m.id)" @click="toggle(m.id)">
+                <span class="w-12 shrink-0 font-serif text-3xl text-ink-300">{{ roman(m.number) }}</span>
                 <span class="min-w-0 flex-1">
-                  <span class="block text-xs font-extrabold tracking-wider text-coral-500 uppercase">
-                    Módulo {{ m.number }} · {{ statusLabel[session.status(moduleKey(course.id, m.id))] }}
-                  </span>
-                  <span class="mt-1 block text-lg font-extrabold text-navy-900">{{ m.title }}</span>
+                  <span class="kicker">Módulo {{ m.number }} · {{ statusLabel[session.status(moduleKey(course.id, m.id))] }}</span>
+                  <span class="mt-1 block font-serif text-xl font-semibold text-ink-950 sm:text-2xl">{{ m.title }}</span>
                 </span>
-                <span
-                  class="grid size-10 shrink-0 place-items-center rounded-full bg-sand text-navy-600 transition"
-                  :class="open.has(m.id) ? 'rotate-180 !bg-primary-500 !text-white' : ''"
-                >
-                  <ChevronDown :size="20" />
-                </span>
+                <ChevronDown :size="20" class="shrink-0 text-ink-500 transition" :class="open.has(m.id) ? 'rotate-180' : ''" />
               </button>
 
-              <div v-show="open.has(m.id)" class="border-t border-navy-50">
-                <p class="px-5 pt-5 leading-7 text-ink-600 sm:px-6">{{ m.summary }}</p>
-                <ol class="mt-5 space-y-3 px-5 pb-6 sm:px-6">
-                  <li v-for="(t, i) in m.topics" :key="t.title" class="flex gap-4 rounded-2xl border-2 border-navy-50 p-4 transition hover:border-navy-100">
-                    <span class="grid size-11 shrink-0 place-items-center rounded-xl" :class="tone(i).icon"><component :is="topicIcons[t.icon]" :size="20" /></span>
-                    <div class="min-w-0">
-                      <p class="font-extrabold text-navy-900"><span class="mr-1 text-navy-300">{{ String(i + 1).padStart(2, '0') }}</span> {{ t.title }}</p>
-                      <p class="mt-1 text-[15px] leading-6 text-ink-600">{{ t.description }}</p>
-                      <span v-if="t.basis" class="chip mt-2 bg-sand text-navy-600"><BookMarked :size="12" /> {{ t.basis }}</span>
-                    </div>
+              <div v-show="open.has(m.id)" class="pb-8 sm:pl-[68px]">
+                <p class="leading-7 text-ink-600">{{ m.summary }}</p>
+                <ol class="mt-6 border-l border-ink-200">
+                  <li v-for="(t, i) in m.topics" :key="t.title" class="relative py-3 pl-6">
+                    <span class="absolute top-[22px] -left-[3px] size-[5px] bg-ink-900" />
+                    <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-ink-900">
+                      <span class="font-serif text-ink-400">{{ m.number }}.{{ i + 1 }}</span>
+                      <component :is="topicIcons[t.icon]" :size="16" :stroke-width="1.6" class="hidden text-ink-400 sm:block" />
+                      {{ t.title }}
+                      <span v-if="t.basis" class="tag border-ink-300 text-ink-500">{{ t.basis }}</span>
+                    </p>
+                    <p class="mt-1 text-[15px] leading-7 text-ink-600">{{ t.description }}</p>
                   </li>
                 </ol>
-                <div class="grid gap-3 border-t border-navy-50 bg-sand/60 p-4 sm:grid-cols-2 sm:px-6">
-                  <RouterLink
-                    :to="{ name: 'player', params: { courseId: course.id, moduleId: m.id } }"
-                    class="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-soft transition hover:-translate-y-0.5"
-                  >
-                    <span class="grid size-11 place-items-center rounded-xl bg-coral-500 text-white"><PlayCircle :size="22" /></span>
+
+                <div class="mt-6 grid border-t border-l border-ink-200 sm:grid-cols-2">
+                  <RouterLink :to="{ name: 'player', params: { courseId: course.id, moduleId: m.id } }" class="flex items-center gap-4 border-r border-b border-ink-200 p-4 transition hover:bg-ink-50">
+                    <PlayCircle :size="22" :stroke-width="1.6" class="text-ink-900" />
                     <span class="flex-1">
-                      <span class="block font-extrabold text-navy-900">Video del módulo</span>
-                      <span class="block text-xs font-semibold text-navy-400">{{ durations[m.id].value ? formatDuration(durations[m.id].value) : 'Reproducción completa' }}</span>
+                      <span class="block text-sm font-semibold text-ink-900">Material audiovisual</span>
+                      <span class="block text-xs text-ink-500">{{ durations[m.id].value ? formatDuration(durations[m.id].value) : 'Reproducción íntegra requerida' }}</span>
                     </span>
-                    <CheckCircle2 v-if="session.peek(moduleKey(course.id, m.id)).videoDone" :size="22" class="text-primary-500" />
-                    <Circle v-else :size="22" class="text-navy-100" />
+                    <Check v-if="session.peek(moduleKey(course.id, m.id)).videoDone" :size="18" class="text-ink-900" />
+                    <Minus v-else :size="18" class="text-ink-300" />
                   </RouterLink>
-                  <div class="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-soft">
-                    <span class="grid size-11 place-items-center rounded-xl bg-amber-400 text-navy-950"><ClipboardList :size="22" /></span>
+                  <div class="flex items-center gap-4 border-r border-b border-ink-200 p-4">
+                    <ClipboardList :size="22" :stroke-width="1.6" class="text-ink-900" />
                     <span class="flex-1">
-                      <span class="block font-extrabold text-navy-900">Evaluación</span>
-                      <span class="block text-xs font-semibold text-navy-400">{{ m.evaluation.questions }} reactivos de opción múltiple</span>
+                      <span class="block text-sm font-semibold text-ink-900">Evaluación</span>
+                      <span class="block text-xs text-ink-500">{{ m.evaluation.questions }} reactivos de opción múltiple</span>
                     </span>
-                    <CheckCircle2 v-if="session.peek(moduleKey(course.id, m.id)).completedAt" :size="22" class="text-primary-500" />
-                    <Circle v-else :size="22" class="text-navy-100" />
+                    <Check v-if="session.peek(moduleKey(course.id, m.id)).completedAt" :size="18" class="text-ink-900" />
+                    <Minus v-else :size="18" class="text-ink-300" />
                   </div>
                 </div>
               </div>
@@ -143,44 +108,40 @@ const legal: Record<string, string> = {
 
         <!-- Fundamento -->
         <section v-if="bases.length" v-reveal>
-          <p class="eyebrow"><span class="h-0.5 w-8 bg-primary-500" /> Fundamento</p>
-          <h2 class="mt-3 text-2xl font-extrabold sm:text-3xl">Marco normativo que se estudia</h2>
-          <ul class="mt-7 grid gap-4 sm:grid-cols-2">
-            <li v-for="(b, i) in bases" :key="b" class="flex items-center gap-4 rounded-3xl p-5" :class="tone(i).soft">
-              <span class="grid size-12 shrink-0 place-items-center rounded-2xl" :class="tone(i).icon"><Landmark :size="22" /></span>
-              <div>
-                <p class="font-extrabold text-navy-900">{{ b }}</p>
-                <p class="text-sm text-ink-600">{{ legal[b] ?? b }}</p>
-              </div>
+          <SectionHead number="03" label="Fundamento normativo" />
+          <ul class="mt-8 grid border-t border-l border-ink-200 sm:grid-cols-2">
+            <li v-for="b in bases" :key="b" class="border-r border-b border-ink-200 p-5">
+              <p class="font-serif text-lg font-semibold text-ink-950">{{ b }}</p>
+              <p class="mt-1 text-sm text-ink-600">{{ legal[b] ?? b }}</p>
             </li>
           </ul>
         </section>
       </div>
 
-      <!-- Ficha del curso -->
+      <!-- Ficha técnica -->
       <aside class="lg:sticky lg:top-28 lg:self-start">
-        <div class="card overflow-hidden">
-          <CourseCover :cover="course.cover" class="aspect-[16/10]" />
-          <div class="p-6">
-            <p class="text-xs font-extrabold tracking-wider text-coral-500 uppercase">Ficha del curso</p>
-            <dl class="mt-3 divide-y divide-navy-50 text-sm">
-              <div class="flex items-center gap-3 py-3"><Layers :size="18" class="text-primary-500" /><dt class="text-ink-600">Módulos</dt><dd class="ml-auto font-extrabold text-navy-900">{{ course.modules.length }}</dd></div>
-              <div class="flex items-center gap-3 py-3"><BookMarked :size="18" class="text-coral-500" /><dt class="text-ink-600">Temas</dt><dd class="ml-auto font-extrabold text-navy-900">{{ allTopics.length }}</dd></div>
-              <div class="flex items-center gap-3 py-3"><ListChecks :size="18" class="text-amber-500" /><dt class="text-ink-600">Reactivos</dt><dd class="ml-auto font-extrabold text-navy-900">{{ questions }}</dd></div>
-              <div v-if="totalDuration" class="flex items-center gap-3 py-3"><Clock :size="18" class="text-sky-500" /><dt class="text-ink-600">Video</dt><dd class="ml-auto font-extrabold text-navy-900">{{ formatDuration(totalDuration) }}</dd></div>
-              <div class="flex items-center gap-3 py-3"><MonitorSmartphone :size="18" class="text-primary-500" /><dt class="text-ink-600">Modalidad</dt><dd class="ml-auto text-right font-extrabold text-navy-900">{{ course.modality }}</dd></div>
-              <div class="flex items-center gap-3 py-3"><Building2 :size="18" class="text-navy-500" /><dt class="text-ink-600">Emite</dt><dd class="ml-auto font-extrabold text-navy-900">FEDE Tamaulipas</dd></div>
-            </dl>
-            <RouterLink :to="next.to" class="btn-primary mt-5 !min-h-13 w-full text-base">{{ next.label }} <ArrowRight :size="18" /></RouterLink>
+        <div class="card">
+          <div class="border-b border-ink-200 bg-ink-900 px-6 py-4">
+            <p class="kicker !text-white/70">Ficha técnica</p>
+          </div>
+          <dl class="divide-y divide-ink-100 px-6 text-sm">
+            <div class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Módulos</dt><dd class="font-semibold text-ink-950">{{ course.modules.length }}</dd></div>
+            <div class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Temas</dt><dd class="font-semibold text-ink-950">{{ allTopics.length }}</dd></div>
+            <div class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Reactivos</dt><dd class="font-semibold text-ink-950">{{ questions }}</dd></div>
+            <div v-if="totalDuration" class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Duración del video</dt><dd class="font-semibold text-ink-950">{{ formatDuration(totalDuration) }}</dd></div>
+            <div class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Modalidad</dt><dd class="text-right font-semibold text-ink-950">{{ course.modality }}</dd></div>
+            <div class="flex justify-between gap-4 py-3.5"><dt class="text-ink-500">Emite</dt><dd class="text-right font-semibold text-ink-950">FEDE Tamaulipas</dd></div>
+          </dl>
+          <div class="border-t border-ink-200 p-6">
+            <RouterLink :to="next.to" class="btn-primary !min-h-12 w-full">{{ next.label }} <ArrowRight :size="16" /></RouterLink>
           </div>
         </div>
 
-        <div class="mt-6 rounded-3xl bg-navy-800 p-6 text-white">
-          <p class="font-extrabold">Requisitos para concluir</p>
+        <div class="card mt-6 p-6">
+          <p class="kicker">Requisitos de acreditación</p>
           <ol class="mt-4 space-y-3">
-            <li v-for="(r, i) in course.requirements" :key="r" class="flex gap-3 text-sm leading-6 text-navy-100">
-              <span class="grid size-6 shrink-0 place-items-center rounded-full text-xs font-extrabold" :class="tone(i).icon">{{ i + 1 }}</span>
-              {{ r }}
+            <li v-for="(r, i) in course.requirements" :key="r" class="flex gap-3 text-sm leading-6 text-ink-700">
+              <span class="font-serif font-semibold text-ink-400">{{ i + 1 }}.</span> {{ r }}
             </li>
           </ol>
         </div>
