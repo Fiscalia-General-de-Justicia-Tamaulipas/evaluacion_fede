@@ -17,6 +17,7 @@ class SaveAnswerSecurityTests(unittest.TestCase):
             module_id=1,
             completed_at=None,
             video_completed=True,
+            voided_at=None,
         )
         self.question = SimpleNamespace(id=11, module_id=1)
         self.option = SimpleNamespace(id=5, question_id=11, is_correct=True)
@@ -508,6 +509,7 @@ class PublicCertificateVerificationTests(unittest.TestCase):
             course_key=main.COURSE_KEY,
             issued_at=main.datetime.now(main.timezone.utc),
             user_name="Jhovan Rodríguez Moreno",
+            revoked_at=None,
         )
         user = SimpleNamespace(
             municipality_other=None,
@@ -532,6 +534,7 @@ class PublicCertificateVerificationTests(unittest.TestCase):
             course_key=main.COURSE_KEY,
             issued_at=main.datetime.now(main.timezone.utc),
             user_name="Jhovan Rodríguez Moreno",
+            revoked_at=None,
         )
         user = SimpleNamespace(
             municipality_other=None,
@@ -558,6 +561,7 @@ class VideoSessionTests(unittest.TestCase):
             user_id=7,
             module_id=1,
             completed_at=None,
+            voided_at=None,
             video_session_nonce="valid-nonce-of-32-characters!!",
             video_started_at=main.datetime.now(main.timezone.utc).replace(tzinfo=None),
         )

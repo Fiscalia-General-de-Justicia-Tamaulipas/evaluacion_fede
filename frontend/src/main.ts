@@ -1,20 +1,9 @@
-import { createApp, h } from 'vue';
-import { createRouter, createWebHistory, RouterView } from 'vue-router';
-import './styles/index.css';
+import { createApp } from 'vue';
+import '@fontsource-variable/public-sans';
+import '@fontsource-variable/source-serif-4';
+import './style.css';
+import App from './App.vue';
+import router from './router';
+import { reveal } from './directives/reveal';
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    {
-      path: '/verificar/:folio',
-      component: () => import('./views/certificates/CertificateVerificationView.vue'),
-      props: true,
-    },
-    {
-      path: '/:pathMatch(.*)*',
-      component: () => import('./App.vue'),
-    },
-  ],
-});
-
-createApp({ render: () => h(RouterView) }).use(router).mount('#app');
+createApp(App).use(router).directive('reveal', reveal).mount('#app');
