@@ -1,70 +1,61 @@
 <script setup lang="ts">
-import { toRef } from 'vue';
+import { computed, toRef } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ArrowRight, ChevronRight, Layers, ListChecks, MonitorSmartphone, Scale } from '@lucide/vue';
+import { ArrowRight, ChevronRight } from '@lucide/vue';
 import type { Course } from '../data/catalog';
 import { useCourseProgress } from '../composables/useCourseProgress';
-import ProgressRing from './ProgressRing.vue';
+import SealMark from './SealMark.vue';
 
 const props = defineProps<{ course: Course }>();
 const { percent, completed, next } = useCourseProgress(toRef(props, 'course'));
-const questions = props.course.modules.reduce((t, m) => t + (m.evaluation.enabled ? m.evaluation.questions : 0), 0);
+const questions = computed(() => props.course.modules.reduce((t, m) => t + (m.evaluation.enabled ? m.evaluation.questions : 0), 0));
+const topics = computed(() => props.course.modules.reduce((t, m) => t + m.topics.length, 0));
 
-const tabClass = 'relative -mb-px border-b-2 px-1 pb-3 text-sm font-semibold transition';
+const tab = 'relative flex h-full items-center text-[13px] font-semibold tracking-[0.08em] uppercase transition';
+const active = '!text-white after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-white';
 </script>
 
 <template>
   <section class="relative isolate overflow-hidden bg-ink-950 text-white">
-    <div class="bg-grid absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-    <div class="absolute -top-32 right-0 -z-10 size-[28rem] rounded-full bg-accent-600/30 blur-[110px]" />
+    <div class="bg-hatch absolute inset-0 -z-10" />
+    <SealMark class="logo-invert absolute top-1/2 -right-[6%] -z-10 hidden h-[140%] -translate-y-1/2 opacity-[0.06] lg:block" />
 
-    <div class="mx-auto max-w-7xl px-4 pt-6 sm:px-6 md:pt-10">
-      <nav class="flex items-center gap-1 text-xs text-white/50" aria-label="Migas de pan">
+    <div class="mx-auto max-w-7xl px-4 pt-8 sm:px-6 md:pt-12">
+      <nav class="flex flex-wrap items-center gap-1.5 text-xs tracking-wide text-white/45" aria-label="Migas de pan">
         <RouterLink to="/" class="hover:text-white">Inicio</RouterLink>
-        <ChevronRight :size="14" />
+        <ChevronRight :size="13" />
         <RouterLink to="/#cursos" class="hover:text-white">Cursos</RouterLink>
-        <ChevronRight :size="14" />
-        <span class="truncate text-white/80">{{ course.shortTitle }}</span>
+        <ChevronRight :size="13" />
+        <span class="text-white/75">{{ course.shortTitle }}</span>
       </nav>
 
-      <div class="mt-6 grid items-end gap-8 pb-8 lg:grid-cols-[minmax(0,1fr)_auto] md:pb-10">
+      <div class="mt-8 grid gap-10 pb-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
         <div class="min-w-0">
-          <span class="chip bg-white/10 text-white/90"><Scale :size="14" class="text-gold-300" /> {{ course.area }}</span>
-          <h1 class="mt-4 max-w-4xl text-3xl leading-tight font-extrabold tracking-tight text-balance sm:text-4xl">{{ course.title }}</h1>
-          <p class="mt-4 max-w-3xl leading-7 text-white/65">{{ course.description }}</p>
-          <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
-            <li class="flex items-center gap-2"><Layers :size="16" class="text-gold-300" /> {{ course.modules.length }} {{ course.modules.length === 1 ? 'módulo' : 'módulos' }}</li>
-            <li class="flex items-center gap-2"><ListChecks :size="16" class="text-gold-300" /> {{ questions }} reactivos</li>
-            <li class="flex items-center gap-2"><MonitorSmartphone :size="16" class="text-gold-300" /> {{ course.modality }}</li>
-          </ul>
+          <p class="kicker !text-white/50">{{ course.area }}</p>
+          <h1 class="mt-4 max-w-4xl font-serif text-3xl leading-tight font-semibold !text-white text-balance sm:text-4xl lg:text-[2.75rem]">{{ course.title }}</h1>
+          <dl class="mt-8 flex flex-wrap gap-x-10 gap-y-4">
+            <div><dd class="font-serif text-2xl font-semibold">{{ course.modules.length }}</dd><dt class="kicker !text-white/45">{{ course.modules.length === 1 ? 'Módulo' : 'Módulos' }}</dt></div>
+            <div><dd class="font-serif text-2xl font-semibold">{{ topics }}</dd><dt class="kicker !text-white/45">Temas</dt></div>
+            <div><dd class="font-serif text-2xl font-semibold">{{ questions }}</dd><dt class="kicker !text-white/45">Reactivos</dt></div>
+            <div><dd class="font-serif text-2xl font-semibold">En línea</dd><dt class="kicker !text-white/45">Modalidad</dt></div>
+          </dl>
         </div>
-        <div class="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.05] p-4 backdrop-blur">
-          <ProgressRing :value="percent" dark :size="58" />
-          <div class="mr-2">
-            <p class="text-xs text-white/50">Tu avance</p>
-            <p class="text-sm font-semibold">{{ completed }} de {{ course.modules.length }} concluidos</p>
+
+        <div class="border border-white/15 bg-white/[0.04] p-6">
+          <div class="flex justify-between text-xs font-semibold tracking-wider text-white/55 uppercase">
+            <span>Su avance</span><span class="tabular-nums">{{ percent }} %</span>
           </div>
-          <RouterLink :to="next.to" class="btn-primary w-full whitespace-nowrap sm:w-auto">{{ next.label }} <ArrowRight :size="16" /></RouterLink>
+          <div class="mt-3 h-1 bg-white/15"><div class="h-full bg-white transition-all duration-700" :style="{ width: `${percent}%` }" /></div>
+          <p class="mt-3 text-sm text-white/60">{{ completed }} de {{ course.modules.length }} {{ course.modules.length === 1 ? 'módulo concluido' : 'módulos concluidos' }}</p>
+          <RouterLink :to="next.to" class="btn-light mt-5 w-full">{{ next.label }} <ArrowRight :size="16" /></RouterLink>
         </div>
       </div>
 
-      <nav class="flex gap-6 border-b border-white/10" aria-label="Secciones del curso">
-        <RouterLink
-          :to="{ name: 'course', params: { courseId: course.id } }"
-          :class="tabClass"
-          class="border-transparent text-white/55 hover:text-white"
-          exact-active-class="!border-gold-500 !text-white"
-        >
-          Contenido temático
+      <nav class="flex h-12 gap-8 border-t border-white/10" aria-label="Secciones del curso">
+        <RouterLink :to="{ name: 'course', params: { courseId: course.id } }" :class="tab" class="text-white/50 hover:text-white" :exact-active-class="active">
+          <span class="sm:hidden">Temario</span><span class="hidden sm:inline">Contenido temático</span>
         </RouterLink>
-        <RouterLink
-          :to="{ name: 'modules', params: { courseId: course.id } }"
-          :class="tabClass"
-          class="border-transparent text-white/55 hover:text-white"
-          exact-active-class="!border-gold-500 !text-white"
-        >
-          Módulos
-        </RouterLink>
+        <RouterLink :to="{ name: 'modules', params: { courseId: course.id } }" :class="tab" class="text-white/50 hover:text-white" :exact-active-class="active">Módulos</RouterLink>
       </nav>
     </div>
   </section>

@@ -1,27 +1,25 @@
 <script setup lang="ts">
-import { CheckCircle2, CircleDashed, PlayCircle, ClipboardCheck, Clock } from '@lucide/vue';
 import { statusLabel, type ModuleStatus } from '../lib/store';
 
 defineProps<{ status: ModuleStatus; dark?: boolean }>();
 
-const icons = {
-  nuevo: CircleDashed,
-  'en-curso': PlayCircle,
-  'listo-para-evaluar': ClipboardCheck,
-  evaluando: Clock,
-  concluido: CheckCircle2,
-};
+// En escala de grises el estado se distingue por relleno, no por color.
 const light: Record<ModuleStatus, string> = {
-  nuevo: 'bg-ink-100 text-ink-600',
-  'en-curso': 'bg-accent-50 text-accent-700',
-  'listo-para-evaluar': 'bg-accent-600 text-white',
-  evaluando: 'bg-accent-50 text-accent-700',
-  concluido: 'bg-gold-100 text-gold-700',
+  nuevo: 'border-ink-300 text-ink-500',
+  'en-curso': 'border-ink-900 text-ink-900',
+  'listo-para-evaluar': 'border-ink-900 bg-ink-900 text-white',
+  evaluando: 'border-ink-900 text-ink-900',
+  concluido: 'border-ink-900 bg-ink-900 text-white',
+};
+const onDark: Record<ModuleStatus, string> = {
+  nuevo: 'border-white/30 text-white/70',
+  'en-curso': 'border-white text-white',
+  'listo-para-evaluar': 'border-white bg-white text-ink-950',
+  evaluando: 'border-white text-white',
+  concluido: 'border-white bg-white text-ink-950',
 };
 </script>
 
 <template>
-  <span class="chip" :class="dark ? 'bg-white/10 text-white' : light[status]">
-    <component :is="icons[status]" :size="14" /> {{ statusLabel[status] }}
-  </span>
+  <span class="tag" :class="dark ? onDark[status] : light[status]">{{ statusLabel[status] }}</span>
 </template>

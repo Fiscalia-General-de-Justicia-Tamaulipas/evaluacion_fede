@@ -5,6 +5,7 @@ Plataforma institucional de capacitación y evaluación para el curso **Delitos 
 ## Stack
 - FastAPI + SQLAlchemy + MySQL
 - Vue 3 + TypeScript + Vue Router + Tailwind CSS 4 + Vite
+- Tipografía Plus Jakarta Sans incluida en el proyecto (sin CDN externo)
 - pnpm como gestor de paquetes del frontend (no se usa npm)
 - Docker Compose
 
@@ -69,7 +70,18 @@ frontend/src/
   views/                 Inicio, Ingresar, Contenido temático, Módulos, Video, Evaluación, Registro
 ```
 
-Los colores institucionales están en el bloque `@theme` de `frontend/src/style.css` (`ink`, `accent`, `gold`).
+Los colores están en el bloque `@theme` de `frontend/src/style.css`:
+
+| Token | Uso |
+|---|---|
+| `ink` | Grises institucionales de los logotipos (texto y logos) |
+| `primary` | Turquesa: botones, enlaces, progreso |
+| `navy` | Azul marino: fondos de contraste, encabezados y pie |
+| `amber` / `coral` / `sky` | Acentos: logros, llamadas de atención, variedad en mosaicos |
+
+La paleta es multicolor a propósito: ningún color domina, para que la plataforma de una fiscalía electoral no se asocie con un partido político.
+
+Las ilustraciones (urna, Constitución, credencial) son SVG propios en `frontend/src/components/art/`. Para usar una foto institucional como portada del curso, colócala en `frontend/public/` y asígnala en `cover` dentro de `frontend/src/data/catalog.ts`.
 
 ## Video
 Reemplaza `frontend/public/curso-modulo1.mp4` por el video institucional real conservando el nombre, o cambia `video.src` del módulo en `frontend/src/data/catalog.ts`. Usa MP4 con H.264 + AAC para que se reproduzca en todos los navegadores, incluido iPhone.

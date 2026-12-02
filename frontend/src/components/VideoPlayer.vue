@@ -270,7 +270,7 @@ defineExpose({ play: () => video.value?.play() });
     tabindex="0"
     role="region"
     :aria-label="`Reproductor: ${title}`"
-    class="group/player relative isolate aspect-video w-full overflow-hidden bg-black text-white outline-none select-none focus-visible:ring-4 focus-visible:ring-accent-400"
+    class="group/player relative isolate aspect-video w-full overflow-hidden bg-black text-white outline-none select-none focus-visible:ring-4 focus-visible:ring-primary-400"
     :class="[fullscreen ? '' : 'sm:rounded-2xl', playing && !controlsVisible ? 'cursor-none' : '']"
     @keydown="onKey"
     @pointermove="showControls"
@@ -300,20 +300,20 @@ defineExpose({ play: () => video.value?.play() });
 
     <!-- Portada antes de reproducir -->
     <Transition name="page">
-      <div v-if="!started && !failed" class="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-gradient-to-t from-black/85 via-black/40 to-black/20">
-        <div class="bg-grid absolute inset-0 opacity-40" />
+      <div v-if="!started && !failed" class="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-gradient-to-t from-navy-950/90 via-navy-900/40 to-navy-900/10">
+        <div class="bg-dots absolute top-4 right-4 size-28 text-white/20" />
         <img src="/logo_fede.png" alt="" class="logo-invert absolute top-4 left-4 h-8 w-auto opacity-80 sm:top-6 sm:left-6 sm:h-11" />
         <button
-          class="pointer-events-auto relative grid size-16 place-items-center rounded-full bg-accent-600 shadow-2xl shadow-accent-900/50 transition hover:scale-105 hover:bg-accent-500 sm:size-20"
+          class="pointer-events-auto relative grid size-16 place-items-center rounded-full bg-coral-500 shadow-2xl shadow-coral-900/50 transition hover:scale-105 hover:bg-coral-400 sm:size-24"
           aria-label="Reproducir video"
           @click.stop="toggle"
         >
-          <span class="absolute inset-0 animate-ping rounded-full bg-accent-500/40" />
+          <span class="absolute inset-0 animate-ping rounded-full bg-coral-400/40" />
           <Play :size="30" class="relative ml-1" fill="currentColor" />
         </button>
         <div class="absolute inset-x-0 bottom-0 p-4 sm:p-6">
-          <p v-if="subtitle" class="text-xs font-semibold tracking-[0.2em] text-gold-300 uppercase">{{ subtitle }}</p>
-          <p class="mt-1 text-base font-bold sm:text-2xl">{{ title }}</p>
+          <p v-if="subtitle" class="text-xs font-extrabold tracking-[0.2em] text-amber-300 uppercase">{{ subtitle }}</p>
+          <p class="mt-1 text-base font-extrabold sm:text-3xl">{{ title }}</p>
           <p v-if="position > 1" class="mt-1 text-xs text-white/70 sm:text-sm">Se reanudará en {{ formatTime(position) }}</p>
         </div>
       </div>
@@ -334,14 +334,14 @@ defineExpose({ play: () => video.value?.play() });
     </Transition>
     <Transition name="page">
       <div v-if="blockedHint" class="pointer-events-none absolute top-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/75 px-4 py-2 text-xs font-medium whitespace-nowrap backdrop-blur sm:text-sm">
-        <Lock :size="15" class="text-gold-300" /> Solo puedes avanzar hasta donde ya has visto
+        <Lock :size="15" class="text-amber-300" /> Solo puedes avanzar hasta donde ya has visto
       </div>
     </Transition>
 
     <!-- Error -->
-    <div v-if="failed" class="absolute inset-0 z-40 grid place-items-center bg-ink-950 p-6 text-center">
+    <div v-if="failed" class="absolute inset-0 z-40 grid place-items-center bg-navy-950 p-6 text-center">
       <div>
-        <AlertTriangle :size="36" class="mx-auto text-gold-300" />
+        <AlertTriangle :size="36" class="mx-auto text-amber-300" />
         <p class="mt-3 font-semibold">No se pudo cargar el video.</p>
         <p class="mt-1 text-sm text-white/60">Revisa tu conexión y recarga la página.</p>
       </div>
@@ -374,16 +374,16 @@ defineExpose({ play: () => video.value?.play() });
         <div class="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] group-hover/bar:h-1.5">
           <div class="absolute inset-y-0 left-0 bg-white/25" :style="{ width: `${pct(buffered)}%` }" />
           <div class="absolute inset-y-0 left-0 bg-white/40" :style="{ width: `${pct(limit)}%` }" />
-          <div class="absolute inset-y-0 left-0 bg-accent-500" :style="{ width: `${pct(current)}%` }" />
+          <div class="absolute inset-y-0 left-0 bg-primary-500" :style="{ width: `${pct(current)}%` }" />
         </div>
         <div
-          class="absolute size-3.5 -translate-x-1/2 rounded-full bg-white shadow ring-4 ring-accent-500/40 transition-transform group-hover/bar:scale-110"
+          class="absolute size-3.5 -translate-x-1/2 rounded-full bg-white shadow ring-4 ring-primary-400/50 transition-transform group-hover/bar:scale-110"
           :style="{ left: `${pct(current)}%` }"
         />
         <div
           v-if="hover"
           class="absolute bottom-6 -translate-x-1/2 rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap"
-          :class="hover.time > limit + 0.5 ? 'bg-ink-800 text-white/70' : 'bg-white text-ink-900'"
+          :class="hover.time > limit + 0.5 ? 'bg-navy-800 text-white/70' : 'bg-white text-ink-900'"
           :style="{ left: `${hover.x}px` }"
         >
           <span v-if="hover.time > limit + 0.5" class="flex items-center gap-1"><Lock :size="11" /> {{ formatTime(hover.time) }}</span>
@@ -411,22 +411,22 @@ defineExpose({ play: () => video.value?.play() });
             step="0.05"
             :value="muted ? 0 : volume"
             aria-label="Volumen"
-            class="w-0 accent-white opacity-0 transition-all group-hover/vol:w-20 group-hover/vol:opacity-100 focus:w-20 focus:opacity-100"
+            class="w-0 primary-white opacity-0 transition-all group-hover/vol:w-20 group-hover/vol:opacity-100 focus:w-20 focus:opacity-100"
             @input="setVolume"
           />
         </div>
-        <span class="ml-1 text-xs font-medium text-white/85 tabular-nums sm:text-sm">{{ formatTime(current) }} / {{ formatTime(duration) }}</span>
+        <span class="ml-1 text-xs font-medium font-semibold text-white/90 tabular-nums sm:text-sm">{{ formatTime(current) }} / {{ formatTime(duration) }}</span>
 
         <div class="relative ml-auto">
           <button class="flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-semibold hover:bg-white/10" aria-label="Velocidad de reproducción" @click="rateOpen = !rateOpen">
             <Gauge :size="18" /> {{ rate }}×
           </button>
-          <div v-if="rateOpen" class="absolute right-0 bottom-12 w-28 overflow-hidden rounded-xl bg-ink-900/95 py-1 shadow-xl ring-1 ring-white/10 backdrop-blur">
+          <div v-if="rateOpen" class="absolute right-0 bottom-12 w-28 overflow-hidden rounded-xl bg-navy-900/95 py-1 shadow-xl ring-1 ring-white/10 backdrop-blur">
             <button
               v-for="r in RATES"
               :key="r"
               class="block w-full px-4 py-2 text-left text-sm hover:bg-white/10"
-              :class="r === rate ? 'font-bold text-gold-300' : ''"
+              :class="r === rate ? 'font-bold text-amber-300' : ''"
               @click="setRate(r)"
             >
               {{ r }}×

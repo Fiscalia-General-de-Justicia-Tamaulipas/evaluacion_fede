@@ -3,7 +3,7 @@ import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{ value: number; size?: number; stroke?: number; dark?: boolean }>(), {
   size: 56,
-  stroke: 5,
+  stroke: 4,
 });
 const r = computed(() => (props.size - props.stroke) / 2);
 const c = computed(() => 2 * Math.PI * r.value);
@@ -20,14 +20,13 @@ const offset = computed(() => c.value * (1 - Math.min(Math.max(props.value, 0), 
         :r="r"
         fill="none"
         :stroke-width="stroke"
-        stroke-linecap="round"
         :stroke-dasharray="c"
         :stroke-dashoffset="offset"
         class="transition-[stroke-dashoffset] duration-700"
-        :class="value >= 100 ? 'stroke-gold-500' : 'stroke-accent-500'"
+        :class="dark ? 'stroke-white' : 'stroke-ink-900'"
       />
     </svg>
-    <span class="absolute text-xs font-bold" :class="dark ? 'text-white' : 'text-ink-900'">
+    <span class="absolute text-[11px] font-semibold tabular-nums" :class="dark ? 'text-white' : 'text-ink-900'">
       <slot>{{ Math.round(value) }}%</slot>
     </span>
   </div>

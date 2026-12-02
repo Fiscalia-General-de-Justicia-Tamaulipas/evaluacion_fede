@@ -8,8 +8,11 @@
  * reactivos de su evaluación: confírmalos contra el temario oficial.
  */
 
+export type TopicIcon = 'landmark' | 'vote' | 'building' | 'scale' | 'calendar' | 'megaphone';
+
 export type Topic = {
   title: string;
+  icon: TopicIcon;
   description: string;
   /** Fundamento normativo que se muestra como etiqueta. */
   basis?: string;
@@ -38,6 +41,11 @@ export type Course = {
   description: string;
   issuer: string;
   modality: string;
+  /**
+   * Foto de portada opcional (ruta en /public, p. ej. '/portadas/curso.jpg').
+   * Si no hay, se usa la ilustración institucional.
+   */
+  cover?: string;
   modules: Module[];
   /** Requisitos para acreditar, en el orden en que se muestran. */
   requirements: string[];
@@ -70,34 +78,40 @@ export const catalog: Course[] = [
         topics: [
           {
             title: 'Democracia como forma de gobierno',
+            icon: 'landmark',
             description:
               'La soberanía popular y la elección de gobernantes mediante el voto universal, libre y secreto.',
             basis: 'CPEUM',
           },
           {
             title: 'Voto activo y voto pasivo',
+            icon: 'vote',
             description:
               'El derecho a votar y a ser votado, la participación ciudadana y otros mecanismos como la consulta popular.',
             basis: 'CPEUM, art. 35',
           },
           {
             title: 'Autoridades electorales en Tamaulipas',
+            icon: 'building',
             description:
               'Atribuciones del IETAM (organización), el TRIELTAM (medios de impugnación) y la FEDE (investigación de delitos).',
           },
           {
             title: 'Marco legal de los delitos electorales',
+            icon: 'scale',
             description: 'La ley que tipifica los delitos electorales y su aplicación en el ámbito local.',
             basis: 'LGMDE',
           },
           {
             title: 'El proceso electoral y sus tipos',
+            icon: 'calendar',
             description:
               'Conjunto de actos para renovar los poderes públicos; procesos ordinarios, extraordinarios y concurrentes.',
             basis: 'LGIPE',
           },
           {
             title: 'Precampaña, campaña y veda electoral',
+            icon: 'megaphone',
             description:
               'Los periodos del proceso y las restricciones a la propaganda en los tres días previos a la jornada electoral.',
           },

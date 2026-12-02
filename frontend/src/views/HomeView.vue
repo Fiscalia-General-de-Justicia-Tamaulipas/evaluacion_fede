@@ -1,28 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import {
-  ArrowRight,
-  UserRoundCheck,
-  MonitorPlay,
-  ListChecks,
-  FileCheck2,
-  ShieldCheck,
-  Landmark,
-  Sparkles,
-  Smartphone,
-} from '@lucide/vue';
+import { ArrowRight, ArrowUpRight } from '@lucide/vue';
 import { catalog } from '../data/catalog';
 import { useSession } from '../lib/store';
 import { useCourseProgress } from '../composables/useCourseProgress';
+import { roman, topicIcons } from '../lib/topics';
 import CourseCard from '../components/CourseCard.vue';
-import ProgressRing from '../components/ProgressRing.vue';
+import SectionHead from '../components/SectionHead.vue';
+import SealMark from '../components/SealMark.vue';
 
 const session = useSession();
 const featured = computed(() => catalog[0]);
 const { percent, next, started } = useCourseProgress(featured);
 
-// Con 1–2 cursos se usa la tarjeta amplia; con más, una cuadrícula.
 const fewCourses = computed(() => catalog.length < 3);
 const totals = computed(() => ({
   courses: catalog.length,
@@ -30,207 +21,185 @@ const totals = computed(() => ({
   topics: catalog.reduce((t, c) => t + c.modules.reduce((s, m) => s + m.topics.length, 0), 0),
   questions: catalog.reduce((t, c) => t + c.modules.reduce((s, m) => s + (m.evaluation.enabled ? m.evaluation.questions : 0), 0), 0),
 }));
-const allTopics = computed(() => featured.value.modules.flatMap((m) => m.topics.map((t) => ({ ...t, module: m.number }))));
+const topics = computed(() => featured.value.modules.flatMap((m) => m.topics));
 
 const steps = [
-  { icon: UserRoundCheck, title: 'Identifícate', text: 'Registra tu nombre completo tal como debe aparecer en tu registro.' },
-  { icon: MonitorPlay, title: 'Ve el video', text: 'Reproduce el material del módulo completo. Tu avance se guarda si sales.' },
-  { icon: ListChecks, title: 'Responde', text: 'Contesta la evaluación pregunta por pregunta y revisa tus respuestas.' },
-  { icon: FileCheck2, title: 'Queda registrado', text: 'Tu participación se registra en la plataforma institucional.' },
+  { title: 'Identificación', text: 'Registro del nombre completo del participante, tal como debe constar en la evaluación.' },
+  { title: 'Material del módulo', text: 'Reproducción íntegra del video. El avance se conserva si se interrumpe.' },
+  { title: 'Evaluación', text: 'Reactivos de opción múltiple, con posibilidad de revisar antes del envío.' },
+  { title: 'Registro', text: 'La participación queda asentada en la plataforma institucional.' },
 ];
 
 // CPEUM, art. 41, base V, apartado A.
-const principles = ['Certeza', 'Legalidad', 'Independencia', 'Imparcialidad', 'Máxima publicidad', 'Objetividad'];
+const principles = [
+  { name: 'Certeza', text: 'Actos y resultados verificables y confiables.' },
+  { name: 'Legalidad', text: 'Toda actuación con apego estricto a la ley.' },
+  { name: 'Independencia', text: 'Decisiones libres de presiones externas.' },
+  { name: 'Imparcialidad', text: 'Trato igual, sin favorecer a ninguna opción política.' },
+  { name: 'Máxima publicidad', text: 'La información es pública, salvo las excepciones legales.' },
+  { name: 'Objetividad', text: 'Actuar con base en hechos, no en preferencias.' },
+];
 </script>
 
 <template>
   <div>
-    <!-- HERO -->
+    <!-- ============ PORTADA ============ -->
     <section class="relative isolate overflow-hidden bg-ink-950 text-white">
-      <div class="bg-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
-      <div class="absolute top-0 left-1/4 -z-10 size-[32rem] -translate-y-1/2 rounded-full bg-accent-600/35 blur-[120px]" />
-      <div class="absolute right-0 bottom-0 -z-10 size-80 translate-x-1/3 rounded-full bg-gold-500/15 blur-[100px]" />
-      <img
-        src="/logo_fgjtam.png"
-        alt=""
-        aria-hidden="true"
-        class="logo-invert pointer-events-none absolute top-1/2 -right-40 -z-10 hidden h-[34rem] w-auto -translate-y-1/2 opacity-[0.04] lg:block"
-      />
+      <div class="bg-hatch absolute inset-0 -z-10" />
+      <SealMark class="logo-invert absolute top-1/2 -right-[8%] -z-10 hidden h-[130%] -translate-y-1/2 opacity-[0.06] lg:block" />
 
-      <div class="mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.15fr_1fr] lg:py-24">
+      <div class="mx-auto grid max-w-7xl gap-14 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[1.25fr_1fr] lg:items-end">
         <div class="animate-fade-up">
-          <span class="chip bg-white/10 text-white/90 ring-1 ring-white/15">
-            <Sparkles :size="14" class="text-gold-300" /> Plataforma de capacitación institucional
-          </span>
-          <h1 class="mt-6 text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-            Formación electoral con
-            <span class="bg-gradient-to-r from-accent-300 to-gold-300 bg-clip-text text-transparent">fundamento constitucional</span>
+          <p class="kicker !text-white/50">Fiscalía Especializada en Delitos Electorales · Tamaulipas</p>
+          <span class="mt-6 block h-px w-16 bg-white/40" />
+          <h1 class="mt-8 font-serif text-4xl leading-[1.1] font-semibold !text-white sm:text-5xl lg:text-[3.6rem]">
+            Programa de capacitación en materia electoral
           </h1>
-          <p class="mt-6 max-w-xl text-base leading-7 text-white/70 sm:text-lg">
-            Capacitación de la Fiscalía Especializada en Delitos Electorales de Tamaulipas: aprende con video, demuestra lo
-            aprendido y deja constancia de tu participación.
+          <p class="mt-7 max-w-xl text-lg leading-8 text-white/65">
+            Formación institucional sobre el marco constitucional y legal de los delitos electorales, con material audiovisual y evaluación
+            de conocimientos.
           </p>
-          <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-            <RouterLink :to="next.to" class="btn-primary !min-h-12 !px-6 text-base">
-              {{ next.label }} <ArrowRight :size="18" />
-            </RouterLink>
-            <RouterLink :to="{ name: 'course', params: { courseId: featured.id } }" class="btn !min-h-12 border border-white/20 text-white hover:bg-white/10">
-              Ver contenido temático
-            </RouterLink>
+          <div class="mt-10 flex flex-wrap gap-3">
+            <RouterLink :to="next.to" class="btn-light !min-h-12 !px-7">{{ next.label }} <ArrowRight :size="17" /></RouterLink>
+            <RouterLink :to="{ name: 'course', params: { courseId: featured.id } }" class="btn-outline-light !min-h-12 !px-7">Consultar temario</RouterLink>
           </div>
-          <p v-if="session.participant.value" class="mt-6 text-sm text-white/60">
-            Hola, <span class="font-semibold text-white">{{ session.participant.value.first_name }}</span>.
-            {{ started ? 'Retoma donde te quedaste.' : 'Todo listo para comenzar.' }}
+          <p v-if="session.participant.value" class="mt-8 text-sm text-white/55">
+            Sesión de <span class="font-semibold text-white">{{ session.fullName.value }}</span>
+            <template v-if="started"> · avance del curso: {{ percent }} %</template>
           </p>
         </div>
 
-        <!-- Panel destacado del curso -->
+        <!-- Ficha del curso vigente -->
         <RouterLink
           :to="{ name: 'course', params: { courseId: featured.id } }"
-          class="animate-fade-up group relative block rounded-3xl border border-white/10 bg-white/[0.04] p-2 backdrop-blur-sm [animation-delay:120ms] hover:border-white/20"
+          class="animate-fade-up group block border border-white/15 bg-white/[0.03] p-7 transition [animation-delay:120ms] hover:border-white/40 sm:p-8"
         >
-          <div class="rounded-[20px] bg-gradient-to-br from-white/[0.08] to-transparent p-6 sm:p-7">
-            <div class="flex items-start justify-between gap-4">
-              <div>
-                <p class="text-xs font-semibold tracking-[0.2em] text-gold-300 uppercase">Curso disponible</p>
-                <h2 class="mt-3 text-xl leading-snug font-bold text-balance">{{ featured.title }}</h2>
-              </div>
-              <ProgressRing :value="percent" dark :size="60" />
-            </div>
-            <ol class="mt-6 space-y-3">
-              <li v-for="m in featured.modules" :key="m.id" class="rounded-2xl bg-white/[0.06] p-4">
-                <p class="text-xs font-semibold text-white/50">Módulo {{ m.number }}</p>
-                <p class="mt-1 font-semibold">{{ m.title }}</p>
-                <div class="mt-3 flex flex-wrap gap-2">
-                  <span v-for="t in m.topics.slice(0, 3)" :key="t.title" class="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/80">
-                    {{ t.title }}
-                  </span>
-                  <span v-if="m.topics.length > 3" class="rounded-full px-2.5 py-1 text-[11px] text-white/50">+{{ m.topics.length - 3 }} temas</span>
-                </div>
-              </li>
-            </ol>
-            <div class="mt-5 flex items-center justify-between text-sm text-white/60">
-              <span>{{ featured.modality }}</span>
-              <span class="flex items-center gap-1 font-semibold text-white transition group-hover:gap-2">Explorar <ArrowRight :size="16" /></span>
-            </div>
+          <div class="flex items-center justify-between">
+            <span class="kicker !text-white/50">Curso vigente</span>
+            <ArrowUpRight :size="18" class="text-white/50 transition group-hover:text-white" />
           </div>
+          <h2 class="mt-5 font-serif text-2xl leading-snug font-semibold !text-white">{{ featured.title }}</h2>
+          <ol class="mt-6 border-t border-white/10">
+            <li v-for="m in featured.modules" :key="m.id" class="flex items-baseline gap-4 border-b border-white/10 py-4">
+              <span class="w-8 font-serif text-lg text-white/40">{{ roman(m.number) }}</span>
+              <span class="text-[15px] font-medium text-white/85">{{ m.title }}</span>
+            </li>
+          </ol>
+          <p class="mt-5 text-sm text-white/45">{{ featured.modality }}</p>
         </RouterLink>
       </div>
 
-      <!-- Datos reales del catálogo -->
-      <div class="border-t border-white/10 bg-black/20">
-        <dl class="mx-auto grid max-w-7xl grid-cols-2 divide-white/10 px-4 sm:px-6 md:grid-cols-4 md:divide-x">
-          <div class="py-5 md:px-6">
-            <dd class="text-2xl font-bold sm:text-3xl">{{ totals.courses }}</dd>
-            <dt class="text-xs text-white/50 sm:text-sm">{{ totals.courses === 1 ? 'curso institucional' : 'cursos institucionales' }}</dt>
-          </div>
-          <div class="py-5 md:px-6">
-            <dd class="text-2xl font-bold sm:text-3xl">{{ totals.topics }}</dd>
-            <dt class="text-xs text-white/50 sm:text-sm">temas de derecho electoral</dt>
-          </div>
-          <div class="py-5 md:px-6">
-            <dd class="text-2xl font-bold sm:text-3xl">{{ totals.questions }}</dd>
-            <dt class="text-xs text-white/50 sm:text-sm">reactivos de evaluación</dt>
-          </div>
-          <div class="py-5 md:px-6">
-            <dd class="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><Smartphone :size="24" class="text-gold-300" /> 100%</dd>
-            <dt class="text-xs text-white/50 sm:text-sm">en línea, desde cualquier dispositivo</dt>
+      <!-- Cifras del catálogo (datos reales) -->
+      <div class="border-t border-white/10">
+        <dl class="mx-auto grid max-w-7xl grid-cols-2 px-4 sm:px-6 md:grid-cols-4">
+          <div
+            v-for="(s, i) in [
+              { n: totals.courses, label: totals.courses === 1 ? 'Curso' : 'Cursos' },
+              { n: totals.modules, label: totals.modules === 1 ? 'Módulo' : 'Módulos' },
+              { n: totals.topics, label: 'Temas de estudio' },
+              { n: totals.questions, label: 'Reactivos' },
+            ]"
+            :key="s.label"
+            class="border-white/10 py-6 md:border-l md:px-8"
+            :class="i === 0 ? 'md:border-l-0 md:pl-0' : ''"
+          >
+            <dd class="font-serif text-4xl font-semibold">{{ s.n }}</dd>
+            <dt class="kicker mt-1 !text-white/45">{{ s.label }}</dt>
           </div>
         </dl>
       </div>
     </section>
 
-    <!-- CÓMO FUNCIONA -->
-    <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-20">
-      <div class="max-w-2xl">
-        <p class="eyebrow">Ruta de acreditación</p>
-        <h2 class="mt-2 text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl">Cuatro pasos, sin complicaciones</h2>
+    <!-- ============ 01 · PROCEDIMIENTO ============ -->
+    <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6 md:py-24">
+      <SectionHead number="01" label="Procedimiento" />
+      <div class="mt-10 grid gap-12 lg:grid-cols-[1fr_2fr]">
+        <h2 v-reveal class="section-title">Cómo se acredita un módulo</h2>
+        <ol class="grid border-t border-l border-ink-200 sm:grid-cols-2">
+          <li v-for="(s, i) in steps" :key="s.title" v-reveal="i * 70" class="border-r border-b border-ink-200 p-7">
+            <span class="font-serif text-5xl font-semibold text-ink-200">{{ String(i + 1).padStart(2, '0') }}</span>
+            <h3 class="mt-4 text-xl font-semibold">{{ s.title }}</h3>
+            <p class="mt-2 text-[15px] leading-7 text-ink-600">{{ s.text }}</p>
+          </li>
+        </ol>
       </div>
-      <ol class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <li v-for="(s, i) in steps" :key="s.title" class="card relative p-6">
-          <span class="absolute top-5 right-5 text-5xl font-black text-ink-100">{{ i + 1 }}</span>
-          <span class="relative grid size-11 place-items-center rounded-xl bg-accent-50 text-accent-700"><component :is="s.icon" :size="22" /></span>
-          <h3 class="relative mt-5 font-bold text-ink-900">{{ s.title }}</h3>
-          <p class="relative mt-2 text-sm leading-6 text-ink-500">{{ s.text }}</p>
-        </li>
-      </ol>
     </section>
 
-    <!-- CATÁLOGO -->
-    <section id="cursos" class="scroll-mt-24 border-y border-ink-200/70 bg-white">
-      <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-20">
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p class="eyebrow">Catálogo</p>
-            <h2 class="mt-2 text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl">Cursos disponibles</h2>
-          </div>
+    <!-- ============ 02 · OFERTA ============ -->
+    <section id="cursos" class="scroll-mt-28 border-y border-ink-200 bg-paper">
+      <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6 md:py-24">
+        <SectionHead number="02" label="Oferta académica" />
+        <div class="mt-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <h2 v-reveal class="section-title">Cursos disponibles</h2>
           <p class="text-sm text-ink-500">{{ catalog.length }} {{ catalog.length === 1 ? 'curso publicado' : 'cursos publicados' }}</p>
         </div>
         <div class="mt-10 grid gap-6" :class="fewCourses ? '' : 'sm:grid-cols-2 lg:grid-cols-3'">
-          <CourseCard v-for="c in catalog" :key="c.id" :course="c" :featured="fewCourses" />
+          <CourseCard v-for="c in catalog" :key="c.id" v-reveal :course="c" :featured="fewCourses" />
         </div>
-        <p v-if="fewCourses" class="mt-6 flex items-center gap-2 rounded-xl border border-dashed border-ink-300 px-4 py-3 text-sm text-ink-500">
-          <Sparkles :size="16" class="shrink-0 text-gold-500" />
-          Cuando se publiquen nuevos cursos de la Fiscalía, aparecerán en esta sección.
+        <p v-if="fewCourses" class="mt-6 border-l-2 border-ink-900 pl-4 text-sm text-ink-600">
+          Los cursos que publique la Fiscalía se incorporarán a esta sección.
         </p>
       </div>
     </section>
 
-    <!-- LO QUE APRENDERÁS -->
-    <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-20">
-      <div class="grid gap-10 lg:grid-cols-[1fr_2fr]">
-        <div class="lg:sticky lg:top-28 lg:self-start">
-          <p class="eyebrow">Contenido</p>
-          <h2 class="mt-2 text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl">Lo que aprenderás</h2>
-          <p class="mt-4 leading-7 text-ink-500">
-            Los temas que el curso aborda, del marco constitucional a las etapas del proceso electoral.
-          </p>
-          <RouterLink :to="{ name: 'course', params: { courseId: featured.id } }" class="btn-outline mt-6">
-            Ver temario completo <ArrowRight :size="16" />
-          </RouterLink>
+    <!-- ============ 03 · CONTENIDO ============ -->
+    <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6 md:py-24">
+      <SectionHead number="03" label="Contenido" />
+      <div class="mt-10 grid gap-12 lg:grid-cols-[1fr_2fr]">
+        <div v-reveal class="lg:sticky lg:top-32 lg:self-start">
+          <h2 class="section-title">Temas de estudio</h2>
+          <p class="mt-5 leading-8 text-ink-600">Del fundamento constitucional del sistema democrático a las etapas del proceso electoral.</p>
+          <RouterLink :to="{ name: 'course', params: { courseId: featured.id } }" class="btn-outline mt-8">Ver temario completo <ArrowRight :size="16" /></RouterLink>
         </div>
-        <ul class="grid gap-4 sm:grid-cols-2">
-          <li v-for="(t, i) in allTopics" :key="t.title" class="card group p-5 transition hover:border-accent-200">
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-bold text-accent-600">{{ String(i + 1).padStart(2, '0') }}</span>
-              <span v-if="t.basis" class="chip bg-ink-100 text-ink-600">{{ t.basis }}</span>
+        <ol class="border-t border-ink-900">
+          <li v-for="(t, i) in topics" :key="t.title" v-reveal="(i % 3) * 60" class="group grid grid-cols-[3rem_1fr] gap-x-4 border-b border-ink-200 py-6 sm:grid-cols-[4rem_1fr_auto]">
+            <span class="font-serif text-2xl text-ink-300 transition group-hover:text-ink-950">{{ String(i + 1).padStart(2, '0') }}</span>
+            <div>
+              <h3 class="flex items-center gap-3 text-xl font-semibold">
+                <component :is="topicIcons[t.icon]" :size="19" :stroke-width="1.6" class="text-ink-400" /> {{ t.title }}
+              </h3>
+              <p class="mt-2 text-[15px] leading-7 text-ink-600">{{ t.description }}</p>
             </div>
-            <h3 class="mt-3 font-semibold text-ink-900">{{ t.title }}</h3>
-            <p class="mt-1.5 text-sm leading-6 text-ink-500">{{ t.description }}</p>
+            <span v-if="t.basis" class="tag col-start-2 mt-3 self-start justify-self-start border-ink-300 text-ink-600 sm:col-start-3 sm:mt-1">{{ t.basis }}</span>
           </li>
-        </ul>
+        </ol>
       </div>
     </section>
 
-    <!-- ENFOQUE CONSTITUCIONAL -->
-    <section class="px-4 sm:px-6">
-      <div class="relative isolate mx-auto max-w-7xl overflow-hidden rounded-3xl bg-ink-900 px-6 py-12 text-white sm:px-10 md:py-16">
-        <div class="bg-grid absolute inset-0 -z-10 opacity-60" />
-        <div class="absolute -bottom-24 -left-24 -z-10 size-80 rounded-full bg-accent-600/30 blur-3xl" />
-        <div class="grid items-center gap-10 lg:grid-cols-2">
-          <div>
-            <span class="grid size-12 place-items-center rounded-2xl bg-white/10"><Landmark :size="24" class="text-gold-300" /></span>
-            <h2 class="mt-5 text-3xl font-bold tracking-tight text-balance">Principios rectores de la función electoral</h2>
-            <p class="mt-4 leading-7 text-white/65">
-              La Constitución Política de los Estados Unidos Mexicanos establece los principios que guían a las autoridades
-              electorales. Son la base de la capacitación.
-            </p>
-            <p class="mt-3 text-xs font-semibold tracking-wider text-white/40 uppercase">CPEUM · Artículo 41</p>
+    <!-- ============ 04 · MARCO CONSTITUCIONAL ============ -->
+    <section class="relative isolate overflow-hidden bg-ink-900 text-white">
+      <div class="bg-hatch absolute inset-0 -z-10" />
+      <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6 md:py-24">
+        <SectionHead number="04" label="Marco constitucional" dark />
+        <div class="mt-10 grid gap-12 lg:grid-cols-[1fr_2fr]">
+          <div v-reveal>
+            <h2 class="section-title !text-white">Principios rectores de la función electoral</h2>
+            <p class="mt-5 leading-8 text-white/60">Establecidos en la Constitución Política de los Estados Unidos Mexicanos, guían la actuación de las autoridades electorales.</p>
+            <p class="kicker mt-6 !text-white/40">CPEUM · Artículo 41, base V</p>
           </div>
-          <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <li v-for="p in principles" :key="p" class="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-sm font-semibold">
-              <ShieldCheck :size="18" class="shrink-0 text-gold-300" /> {{ p }}
+          <ul class="grid border-t border-l border-white/15 sm:grid-cols-2 lg:grid-cols-3">
+            <li v-for="(p, i) in principles" :key="p.name" v-reveal="(i % 3) * 60" class="border-r border-b border-white/15 p-6">
+              <span class="font-serif text-sm text-white/35">{{ roman(i + 1) }}</span>
+              <h3 class="mt-3 text-xl font-semibold !text-white">{{ p.name }}</h3>
+              <p class="mt-2 text-sm leading-6 text-white/55">{{ p.text }}</p>
             </li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- CTA -->
-    <section class="mx-auto max-w-3xl px-4 pt-16 text-center sm:px-6 md:pt-20">
-      <h2 class="text-3xl font-bold tracking-tight text-ink-900 text-balance">¿Listo para acreditar el módulo?</h2>
-      <p class="mt-3 text-ink-500">El video y la evaluación funcionan igual en computadora, tableta o celular.</p>
-      <RouterLink :to="next.to" class="btn-primary mt-7 !min-h-12 !px-7 text-base">{{ next.label }} <ArrowRight :size="18" /></RouterLink>
+    <!-- ============ CIERRE ============ -->
+    <section class="mx-auto max-w-7xl px-4 pt-20 sm:px-6">
+      <div v-reveal class="flex flex-col gap-8 border-y-2 border-ink-900 py-12 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h2 class="font-serif text-3xl font-semibold">Inicie su capacitación</h2>
+          <p class="mt-3 text-ink-600">Identifíquese, reproduzca el material del módulo y responda la evaluación.</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <RouterLink :to="next.to" class="btn-primary !min-h-12 !px-7">{{ next.label }} <ArrowRight :size="17" /></RouterLink>
+          <RouterLink v-if="!session.participant.value" :to="{ name: 'login' }" class="btn-outline !min-h-12 !px-7">Ingresar</RouterLink>
+        </div>
+      </div>
     </section>
   </div>
 </template>

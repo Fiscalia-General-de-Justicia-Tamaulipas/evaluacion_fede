@@ -8,3 +8,11 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+declare module 'vue' {
+  interface ComponentCustomProperties {
+    vReveal: import('vue').Directive<HTMLElement, number | undefined>;
+  }
+}
+
+export {};
