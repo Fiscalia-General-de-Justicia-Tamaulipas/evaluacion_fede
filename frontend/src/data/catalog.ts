@@ -4,33 +4,32 @@
  * Toda la interfaz se construye a partir de este archivo. Para publicar un curso
  * o un módulo nuevo basta con agregar una entrada; no es necesario tocar las vistas.
  *
- * Solo debe contener información real. Los temas del Módulo 1 se derivaron de los
- * reactivos de su evaluación: confírmalos contra el temario oficial.
+ * Solo debe contener información real. El temario sale del plan de estudios oficial
+ * (studyPlan.ts) y los módulos corresponden a los `module_id` del backend 3.0.0.
+ * El avance, los intentos y las calificaciones los calcula el backend.
  */
+import { courseStudyPlan, type StudyPlanTopic } from './studyPlan';
 
-export type TopicIcon = 'landmark' | 'vote' | 'building' | 'scale' | 'calendar' | 'megaphone';
+export type { StudyPlanTopic } from './studyPlan';
 
-export type Topic = {
-  title: string;
-  icon: TopicIcon;
-  description: string;
-  /** Fundamento normativo que se muestra como etiqueta. */
-  basis?: string;
-};
+/** Reglas de acreditación del backend 3.0.0 (se muestran en la interfaz). */
+export const PASSING_SCORE = 70;
+export const MAX_ATTEMPTS = 3;
+
+export type SupportDocument = { title: string; url: string };
 
 export type Module = {
+  /** Identificador en la URL: /curso/:courseId/modulo/:id */
   id: string;
+  /** `module_id` en la API. */
+  apiId: number;
   number: number;
   title: string;
   summary: string;
   video: { src: string; title: string };
-  topics: Topic[];
-  evaluation: {
-    /** Número de reactivos; la fuente de verdad es GET /questions. */
-    questions: number;
-    /** Si true, el módulo usa la API de evaluación del backend. */
-    enabled: boolean;
-  };
+  topics: StudyPlanTopic[];
+  /** Material de consulta del módulo (PDF en /public/docs). */
+  documents: SupportDocument[];
 };
 
 export type Course = {
@@ -41,82 +40,59 @@ export type Course = {
   description: string;
   issuer: string;
   modality: string;
-  /**
-   * Foto de portada opcional (ruta en /public, p. ej. '/portadas/curso.jpg').
-   * Si no hay, se usa la ilustración institucional.
-   */
+  speaker?: { name: string; role: string };
+  /** Foto de portada opcional (ruta en /public). Se muestra en escala de grises. */
   cover?: string;
   modules: Module[];
   /** Requisitos para acreditar, en el orden en que se muestran. */
   requirements: string[];
 };
 
+const documents: SupportDocument[] = [
+  { title: 'Elecciones y democracia', url: '/docs/Elecciones y Democracia.pdf' },
+  { title: 'Ley de Medios de Impugnación Electorales', url: '/docs/Ley de Medios de Impugnacion Electorales 29-mayo-2025-2.pdf' },
+  { title: 'Ley Electoral del Estado de Tamaulipas', url: '/docs/Ley Electoral del Estado de Tamaulipas 29-mayo-2026-1-.pdf' },
+  { title: 'Ley General en Materia de Delitos Electorales', url: '/docs/LGMDE_200521 (2).pdf' },
+  { title: 'Constitución Política de los Estados Unidos Mexicanos', url: '/docs/CPEUM.pdf' },
+  { title: 'Ley General de Partidos Políticos', url: '/docs/LGPP (1).pdf' },
+  { title: 'Derecho Electoral Mexicano', url: '/docs/derecho electoral mexicano.pdf' },
+  { title: 'Derecho Humano al Voto', url: '/docs/derecho humano al voto.pdf' },
+];
+
+/** «1. Introducción» → «Introducción» */
+const plainTitle = (t: string) => t.replace(/^\d+\.\s*/, '');
+
+const modules: Module[] = courseStudyPlan.map((plan, i) => ({
+  id: `modulo-${i + 1}`,
+  apiId: i + 1,
+  number: i + 1,
+  title: plan.title,
+  summary: `${plan.topics.map((t) => plainTitle(t.title)).join(' · ')}.`,
+  video: { src: `/curso-modulo${i + 1}.mp4`, title: plan.title },
+  topics: plan.topics,
+  // En el proyecto publicado, el material de consulta acompaña al Módulo 1.
+  documents: i === 0 ? documents : [],
+}));
+
 export const catalog: Course[] = [
   {
     id: 'delitos-electorales',
-    title: 'Delitos Electorales y su investigación en el contexto de los Procesos Electorales Locales',
+    title: 'Delitos Electorales y su Investigación en el Sistema Electoral Mexicano',
     shortTitle: 'Delitos Electorales',
-    area: 'Derecho electoral y constitucional',
-    description:
-      'Capacitación institucional sobre el marco constitucional y legal de los delitos electorales, las autoridades que intervienen en Tamaulipas y las etapas del proceso electoral.',
+    area: 'Derecho electoral',
+    description: 'Capacitación sobre el marco electoral, la investigación de delitos y la cultura de prevención.',
     issuer: 'Fiscalía Especializada en Delitos Electorales del Estado de Tamaulipas',
     modality: 'En línea · a tu ritmo',
+    speaker: {
+      name: 'Mtro. Francisco Ibarra Torres',
+      role: 'Titular de la Unidad Especializada en la Investigación de Delitos Electorales de la Fiscalía Especializada en Delitos Electorales de Tamaulipas',
+    },
+    modules,
     requirements: [
-      'Registrar tu nombre completo como participante.',
-      'Ver el video del módulo hasta el final.',
-      'Responder todos los reactivos de la evaluación.',
-    ],
-    modules: [
-      {
-        id: 'modulo-1',
-        number: 1,
-        title: 'Nociones básicas de derecho electoral',
-        summary:
-          'Fundamentos constitucionales del sistema democrático, los derechos político-electorales y las autoridades responsables de organizar, juzgar e investigar en materia electoral.',
-        video: { src: '/curso-modulo1.mp4', title: 'Nociones básicas de derecho electoral' },
-        evaluation: { questions: 10, enabled: true },
-        topics: [
-          {
-            title: 'Democracia como forma de gobierno',
-            icon: 'landmark',
-            description:
-              'La soberanía popular y la elección de gobernantes mediante el voto universal, libre y secreto.',
-            basis: 'CPEUM',
-          },
-          {
-            title: 'Voto activo y voto pasivo',
-            icon: 'vote',
-            description:
-              'El derecho a votar y a ser votado, la participación ciudadana y otros mecanismos como la consulta popular.',
-            basis: 'CPEUM, art. 35',
-          },
-          {
-            title: 'Autoridades electorales en Tamaulipas',
-            icon: 'building',
-            description:
-              'Atribuciones del IETAM (organización), el TRIELTAM (medios de impugnación) y la FEDE (investigación de delitos).',
-          },
-          {
-            title: 'Marco legal de los delitos electorales',
-            icon: 'scale',
-            description: 'La ley que tipifica los delitos electorales y su aplicación en el ámbito local.',
-            basis: 'LGMDE',
-          },
-          {
-            title: 'El proceso electoral y sus tipos',
-            icon: 'calendar',
-            description:
-              'Conjunto de actos para renovar los poderes públicos; procesos ordinarios, extraordinarios y concurrentes.',
-            basis: 'LGIPE',
-          },
-          {
-            title: 'Precampaña, campaña y veda electoral',
-            icon: 'megaphone',
-            description:
-              'Los periodos del proceso y las restricciones a la propaganda en los tres días previos a la jornada electoral.',
-          },
-        ],
-      },
+      'Crear una cuenta y verificar el correo electrónico.',
+      'Reproducir completo el video de cada módulo.',
+      `Obtener al menos ${PASSING_SCORE} de 100 puntos en la evaluación de cada módulo (máximo ${MAX_ATTEMPTS} intentos).`,
+      'Acreditar los módulos en orden. Al acreditar los tres se emite la constancia con folio y código QR.',
     ],
   },
 ];
@@ -141,3 +117,7 @@ export function findCourse(id: string): Course | undefined {
 export function findModule(course: Course, moduleId: string): Module | undefined {
   return course.modules.find((m) => m.id === moduleId);
 }
+
+export const topicCount = (c: Course) => c.modules.reduce((t, m) => t + m.topics.length, 0);
+export const documentCount = (c: Course) => c.modules.reduce((t, m) => t + m.documents.length, 0);
+export { plainTitle };

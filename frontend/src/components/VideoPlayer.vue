@@ -22,6 +22,8 @@ import { formatTime } from '../lib/format';
  *   `unlocked` sea true (video ya concluido). Sí permite retroceder.
  * - Reanuda en `position` y emite el avance para que el padre lo guarde.
  * - Emite `completed` solo cuando el video llega al final sin saltos.
+ * - Cuenta los segundos realmente reproducidos (`played`), que el backend
+ *   exige al registrar el video como visto (mínimo 10 s).
  */
 const props = defineProps<{
   src: string;
@@ -30,11 +32,13 @@ const props = defineProps<{
   watched: number;
   position: number;
   unlocked: boolean;
+  /** Segundos reproducidos acumulados en sesiones anteriores. */
+  played?: number;
 }>();
 
 const emit = defineEmits<{
-  progress: [value: { watched: number; position: number; duration: number }];
-  completed: [];
+  progress: [value: { watched: number; position: number; duration: number; played: number }];
+  completed: [value: { played: number }];
 }>();
 
 const RATES = [1, 1.25, 1.5];
@@ -51,6 +55,8 @@ const current = ref(0);
 const duration = ref(0);
 const buffered = ref(0);
 const maxWatched = ref(props.watched);
+const played = ref(props.played ?? 0);
+let lastTime = 0;
 const muted = ref(false);
 const volume = ref(1);
 const rate = ref(1);
@@ -117,7 +123,7 @@ function emitProgress(force = false) {
   const now = Date.now();
   if (!force && now - lastEmit < 2000) return;
   lastEmit = now;
-  emit('progress', { watched: maxWatched.value, position: current.value, duration: duration.value });
+  emit('progress', { watched: maxWatched.value, position: current.value, duration: duration.value, played: played.value });
 }
 
 // --- Eventos del <video> ---
@@ -126,10 +132,15 @@ function onLoaded() {
   duration.value = v.duration;
   const resume = Math.min(props.position, props.unlocked ? v.duration : maxWatched.value);
   if (resume > 1 && resume < v.duration - 1) v.currentTime = resume;
+  lastTime = v.currentTime;
 }
 function onTime() {
   const v = video.value!;
   current.value = v.currentTime;
+  // Segundos reproducidos: solo avance continuo (sin saltos ni búsquedas).
+  const delta = v.currentTime - lastTime;
+  if (!v.paused && !v.seeking && delta > 0 && delta <= 1.5) played.value += Math.min(delta, 1);
+  lastTime = v.currentTime;
   // Solo cuenta como visto lo que se reproduce de forma continua.
   if (!v.seeking && v.currentTime <= maxWatched.value + 1.5) maxWatched.value = Math.max(maxWatched.value, v.currentTime);
   if (v.buffered.length) buffered.value = v.buffered.end(v.buffered.length - 1);
@@ -139,6 +150,7 @@ function onSeeking() {
   // Protege también contra controles nativos (pantalla completa en iPhone).
   const v = video.value!;
   if (!props.unlocked && v.currentTime > maxWatched.value + 1) v.currentTime = maxWatched.value;
+  lastTime = v.currentTime;
 }
 function onPlay() {
   playing.value = true;
@@ -155,7 +167,7 @@ function onEnded() {
   controlsVisible.value = true;
   maxWatched.value = duration.value;
   emitProgress(true);
-  emit('completed');
+  emit('completed', { played: played.value });
 }
 
 // --- Barra de progreso (ratón, táctil y teclado) ---

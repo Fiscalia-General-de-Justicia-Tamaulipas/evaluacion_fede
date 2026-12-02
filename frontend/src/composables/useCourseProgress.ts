@@ -1,43 +1,49 @@
 import { computed, type Ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { catalog, type Course } from '../data/catalog';
-import { moduleKey, useSession } from '../lib/store';
+import { useAuth } from '../lib/auth';
+import { stateOf, useProgress } from '../lib/progress';
 
-/** Avance agregado del curso y el siguiente paso para continuarlo. */
+/** Avance del curso según el backend y el siguiente paso para continuarlo. */
 export function useCourseProgress(course: Ref<Course>) {
-  const session = useSession();
+  const { isAuthenticated } = useAuth();
+  const { statusOf } = useProgress();
 
-  const percent = computed(() => {
-    const mods = course.value.modules;
-    if (!mods.length) return 0;
-    return Math.round(mods.reduce((t, m) => t + session.percent(moduleKey(course.value.id, m.id)), 0) / mods.length);
-  });
-
-  const completed = computed(
-    () => course.value.modules.filter((m) => session.status(moduleKey(course.value.id, m.id)) === 'concluido').length,
+  const completed = computed(() => course.value.modules.filter((m) => statusOf(m.apiId)?.passed).length);
+  const percent = computed(() => (course.value.modules.length ? Math.round((completed.value / course.value.modules.length) * 100) : 0));
+  const finished = computed(() => completed.value === course.value.modules.length);
+  const started = computed(
+    () =>
+      isAuthenticated.value &&
+      course.value.modules.some((m) => {
+        const s = statusOf(m.apiId);
+        return !!s && (s.passed || s.in_progress || s.attempts > 0);
+      }),
   );
 
-  const started = computed(() => course.value.modules.some((m) => session.status(moduleKey(course.value.id, m.id)) !== 'nuevo'));
-
   const next = computed<{ label: string; to: RouteLocationRaw }>(() => {
-    const pending = course.value.modules.find((m) => session.status(moduleKey(course.value.id, m.id)) !== 'concluido');
-    if (!pending) return { label: 'Ver módulos', to: { name: 'modules', params: { courseId: course.value.id } } };
-    const params = { courseId: course.value.id, moduleId: pending.id };
-    const status = session.status(moduleKey(course.value.id, pending.id));
-    if (status === 'listo-para-evaluar' || status === 'evaluando') return { label: 'Ir a la evaluación', to: { name: 'exam', params } };
+    const c = course.value;
+    const pending = c.modules.find((m) => !statusOf(m.apiId)?.passed) ?? c.modules[0];
+    const params = { courseId: c.id, moduleId: pending.id };
+    if (isAuthenticated.value && finished.value) return { label: 'Obtener constancia', to: { name: 'modules', params: { courseId: c.id }, hash: '#constancia' } };
+    const state = stateOf(statusOf(pending.apiId), isAuthenticated.value);
+    if (state === 'agotado') return { label: 'Ver resultado', to: { name: 'result', params } };
     return { label: started.value ? 'Continuar curso' : 'Comenzar curso', to: { name: 'player', params } };
   });
 
-  return { percent, completed, started, next };
+  return { percent, completed, finished, started, next };
 }
 
-/** Primer curso iniciado y sin concluir: sirve para «continuar donde te quedaste». */
+/** Primer curso iniciado y sin concluir: sirve para «continuar donde se quedó». */
 export function useActiveCourse() {
-  const session = useSession();
+  const { isAuthenticated } = useAuth();
+  const { statusOf } = useProgress();
   return computed(() =>
-    catalog.find((c) => {
-      const statuses = c.modules.map((m) => session.status(moduleKey(c.id, m.id)));
-      return statuses.some((s) => s !== 'nuevo') && statuses.some((s) => s !== 'concluido');
-    }),
+    isAuthenticated.value
+      ? catalog.find((c) => {
+          const s = c.modules.map((m) => statusOf(m.apiId));
+          return s.some((x) => x && (x.passed || x.in_progress || x.attempts > 0)) && s.some((x) => !x?.passed);
+        })
+      : undefined,
   );
 }

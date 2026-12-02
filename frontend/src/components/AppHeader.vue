@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { ChevronDown, LogOut } from '@lucide/vue';
-import { useSession } from '../lib/store';
+import { ChevronDown, LayoutList, LogOut } from '@lucide/vue';
+import { useAuth } from '../lib/auth';
+import { api } from '../lib/api';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { singleCourse } from '../data/catalog';
 
 defineProps<{ focus?: boolean }>();
 
-const session = useSession();
+const auth = useAuth();
 const router = useRouter();
 const route = useRoute();
 const { course } = useCurrentCourse();
@@ -16,10 +17,13 @@ const { course } = useCurrentCourse();
 const showCourseLinks = computed(() => singleCourse || !!route.params.courseId);
 const menuOpen = ref(false);
 
-function signOut() {
+async function signOut() {
   menuOpen.value = false;
-  session.signOut();
-  router.push({ name: 'home' });
+  // El cierre local no depende de la red; el backend invalida el token si responde.
+  const request = api.auth.logout().catch(() => undefined);
+  auth.clearSession();
+  await router.push({ name: 'home' });
+  await request;
 }
 
 const link =
@@ -55,31 +59,43 @@ const active = '!text-ink-950 after:absolute after:inset-x-0 after:bottom-0 afte
         </nav>
 
         <div class="ml-auto flex items-center md:ml-0">
-          <div v-if="session.participant.value" class="relative">
+          <div v-if="auth.user.value" class="relative">
             <button
               class="flex items-center gap-2.5 rounded-[3px] border border-ink-200 py-1.5 pr-2.5 pl-1.5 transition hover:border-ink-900"
               :aria-expanded="menuOpen"
               aria-haspopup="menu"
               @click="menuOpen = !menuOpen"
             >
-              <span class="grid size-8 place-items-center rounded-[2px] bg-ink-900 text-xs font-semibold tracking-wider text-white">{{ session.initials.value }}</span>
-              <span class="hidden max-w-36 truncate text-sm font-semibold text-ink-900 sm:block">{{ session.participant.value.first_name }}</span>
+              <span class="grid size-8 place-items-center rounded-[2px] bg-ink-900 text-xs font-semibold tracking-wider text-white">{{ auth.initials.value }}</span>
+              <span class="hidden max-w-36 truncate text-sm font-semibold text-ink-900 sm:block">{{ auth.user.value.first_name }}</span>
               <ChevronDown :size="15" class="text-ink-500" />
             </button>
             <div v-if="menuOpen" class="fixed inset-0 z-40" @click="menuOpen = false" />
             <Transition name="page">
               <div v-if="menuOpen" role="menu" class="absolute right-0 z-50 mt-2 w-72 rounded-[4px] border border-ink-200 bg-white shadow-doc">
                 <div class="border-b border-ink-200 p-4">
-                  <p class="kicker">Participante</p>
-                  <p class="mt-1 font-serif text-lg font-semibold text-ink-950">{{ session.fullName.value }}</p>
+                  <p class="kicker">Sesión iniciada</p>
+                  <p class="mt-1 font-serif text-lg font-semibold text-ink-950">{{ auth.fullName.value }}</p>
+                  <p v-if="auth.user.value.email" class="mt-0.5 truncate text-sm text-ink-500">{{ auth.user.value.email }}</p>
                 </div>
+                <RouterLink
+                  role="menuitem"
+                  :to="{ name: 'modules', params: { courseId: course.id } }"
+                  class="flex w-full items-center gap-2 border-b border-ink-100 px-4 py-3 text-sm font-semibold text-ink-800 hover:bg-ink-50"
+                  @click="menuOpen = false"
+                >
+                  <LayoutList :size="16" /> Mis módulos
+                </RouterLink>
                 <button role="menuitem" class="flex w-full items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-800 hover:bg-ink-50" @click="signOut">
                   <LogOut :size="16" /> Cerrar sesión
                 </button>
               </div>
             </Transition>
           </div>
-          <RouterLink v-else-if="!focus" :to="{ name: 'login' }" class="btn-primary !min-h-10">Ingresar</RouterLink>
+          <div v-else-if="!focus" class="flex items-center gap-2">
+            <RouterLink :to="{ name: 'register' }" class="btn-ghost hidden !min-h-10 !px-3 sm:inline-flex">Crear cuenta</RouterLink>
+            <RouterLink :to="{ name: 'login' }" class="btn-primary !min-h-10">Iniciar sesión</RouterLink>
+          </div>
         </div>
       </div>
     </header>

@@ -1,15 +1,13 @@
-import { Building2, CalendarRange, Landmark, Megaphone, Scale, Vote } from '@lucide/vue';
-import type { TopicIcon } from '../data/catalog';
-
-export const topicIcons: Record<TopicIcon, typeof Landmark> = {
-  landmark: Landmark,
-  vote: Vote,
-  building: Building2,
-  scale: Scale,
-  calendar: CalendarRange,
-  megaphone: Megaphone,
-};
-
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-/** Numeral romano para numerar módulos y apartados (1 → I). */
-export const roman = (n: number) => ROMAN[n - 1] ?? String(n);
+/** Números romanos para numerar módulos (I, II, III…). */
+export function roman(n: number): string {
+  const map: [number, string][] = [
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let out = '';
+  for (const [v, s] of map) while (n >= v) ((out += s), (n -= v));
+  return out;
+}

@@ -1,30 +1,32 @@
 import { computed, type Ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { Course, Module } from '../data/catalog';
-import { moduleKey, useSession, type ModuleStatus } from '../lib/store';
+import { useAuth } from '../lib/auth';
+import { stateOf, useProgress } from '../lib/progress';
+import { roman } from '../lib/topics';
 
-/** Siguiente paso recomendado para un módulo según el avance del participante. */
+/** Estado de un módulo (según el backend) y la acción principal que corresponde. */
 export function useModuleAction(course: Ref<Course>, module: Ref<Module>) {
-  const session = useSession();
-  const key = computed(() => moduleKey(course.value.id, module.value.id));
-  const status = computed<ModuleStatus>(() => session.status(key.value));
-  const percent = computed(() => session.percent(key.value));
+  const { isAuthenticated } = useAuth();
+  const { statusOf } = useProgress();
 
-  const action = computed<{ label: string; to: RouteLocationRaw }>(() => {
+  const status = computed(() => statusOf(module.value.apiId));
+  const state = computed(() => stateOf(status.value, isAuthenticated.value));
+
+  const action = computed<{ label: string; to: RouteLocationRaw | null }>(() => {
     const params = { courseId: course.value.id, moduleId: module.value.id };
-    switch (status.value) {
-      case 'concluido':
-        return { label: 'Ver registro', to: { name: 'result', params } };
-      case 'evaluando':
-        return { label: 'Continuar evaluación', to: { name: 'exam', params } };
-      case 'listo-para-evaluar':
-        return { label: 'Presentar evaluación', to: { name: 'exam', params } };
+    switch (state.value) {
+      case 'bloqueado':
+        return { label: `Acredite primero el Módulo ${roman(module.value.number - 1)}`, to: null };
+      case 'acreditado':
+      case 'agotado':
+        return { label: 'Ver resultado', to: { name: 'result', params } };
       case 'en-curso':
-        return { label: 'Continuar video', to: { name: 'player', params } };
+        return { label: 'Continuar módulo', to: { name: 'player', params } };
       default:
-        return { label: 'Comenzar módulo', to: { name: 'player', params } };
+        return { label: (status.value?.attempts ?? 0) > 0 ? 'Nuevo intento' : 'Comenzar módulo', to: { name: 'player', params } };
     }
   });
 
-  return { key, status, percent, action };
+  return { status, state, action };
 }

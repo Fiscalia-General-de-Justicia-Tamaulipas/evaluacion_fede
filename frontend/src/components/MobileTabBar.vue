@@ -2,12 +2,12 @@
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { House, BookOpenText, LayoutList, Library, UserRound } from '@lucide/vue';
-import { useSession } from '../lib/store';
+import { useAuth } from '../lib/auth';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { singleCourse } from '../data/catalog';
 
 const route = useRoute();
-const session = useSession();
+const auth = useAuth();
 const { course } = useCurrentCourse();
 
 const tabs = computed(() => {
@@ -24,10 +24,10 @@ const tabs = computed(() => {
       active: ['modules', 'player', 'result'].includes(String(route.name)),
     });
   list.push({
-    label: session.participant.value ? session.participant.value.first_name : 'Ingresar',
+    label: auth.user.value ? auth.user.value.first_name : 'Ingresar',
     icon: UserRound,
     to: { name: 'login' },
-    active: route.name === 'login',
+    active: ['login', 'register', 'recovery'].includes(String(route.name)),
   });
   return list;
 });
