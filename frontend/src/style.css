@@ -1,2 +1,159 @@
 @import 'tailwindcss';
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#575756;background:#f5f5f5}body{margin:0;min-width:320px}button,input{font:inherit}.fade-enter-active,.fade-leave-active{transition:all .25s ease}.fade-enter-from{opacity:0;transform:translateX(18px)}.fade-leave-to{opacity:0;transform:translateX(-18px)}
+
+/* ==========================================================================
+   TOKENS DE IDENTIDAD INSTITUCIONAL
+   --------------------------------------------------------------------------
+   Para ajustar la identidad, cambia solo los valores de este bloque.
+   Tailwind genera las utilidades automáticamente:
+     bg-ink-900, text-ink-500, border-ink-200, bg-accent-600, text-gold-500…
+
+   ink   → grises institucionales tomados de los logotipos FGJ / FEDE
+           (#878787 logotipo, #575756 texto principal, #dadada líneas).
+   accent→ color de acción (botones, enlaces, estados activos).
+   gold  → color de reconocimiento (acreditación, logros).
+   accent y gold son PROVISIONALES: sustitúyelos por los del manual
+   de identidad institucional cuando esté disponible.
+   ========================================================================== */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-ink-50: #f7f7f6;
+  --color-ink-100: #f0f0ef;
+  --color-ink-200: #dadada;
+  --color-ink-300: #c2c2c1;
+  --color-ink-400: #a3a3a2;
+  --color-ink-500: #878787;
+  --color-ink-600: #6b6b6a;
+  --color-ink-700: #575756;
+  --color-ink-800: #3c3c3b;
+  --color-ink-900: #2b2b2a;
+  --color-ink-950: #1b1b1a;
+
+  --color-accent-50: #fbf2f4;
+  --color-accent-100: #f6e1e6;
+  --color-accent-200: #ecc0cb;
+  --color-accent-300: #dd93a5;
+  --color-accent-400: #c65f79;
+  --color-accent-500: #b13b59;
+  --color-accent-600: #9f2241;
+  --color-accent-700: #851b36;
+  --color-accent-800: #6c172d;
+  --color-accent-900: #521223;
+
+  --color-gold-100: #f5eee3;
+  --color-gold-300: #dcc6a3;
+  --color-gold-500: #bc955c;
+  --color-gold-700: #8c6b3c;
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply min-w-[320px] bg-ink-50 font-sans text-ink-700 antialiased;
+  }
+  button,
+  input {
+    font: inherit;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-500;
+  }
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition duration-200 select-none disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-primary {
+  @apply btn bg-accent-600 text-white shadow-lg shadow-accent-600/20 hover:bg-accent-700 active:scale-[0.98];
+}
+@utility btn-dark {
+  @apply btn bg-ink-900 text-white hover:bg-ink-800 active:scale-[0.98];
+}
+@utility btn-ghost {
+  @apply btn text-ink-700 hover:bg-ink-100;
+}
+@utility btn-outline {
+  @apply btn border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50;
+}
+@utility btn-light {
+  @apply btn bg-white text-ink-900 hover:bg-ink-100 active:scale-[0.98];
+}
+@utility card {
+  @apply rounded-2xl border border-ink-200/80 bg-white shadow-sm shadow-ink-900/5;
+}
+@utility eyebrow {
+  @apply text-xs font-semibold tracking-[0.18em] text-ink-500 uppercase;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+}
+/* Logotipo gris convertido a blanco para fondos oscuros. */
+@utility logo-invert {
+  filter: brightness(0) invert(1);
+}
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+@utility bg-dots {
+  background-image: radial-gradient(rgb(87 87 86 / 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+/* Transiciones */
+.page-enter-active,
+.page-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-leave-to {
+  opacity: 0;
+}
+.slide-enter-active,
+.slide-leave-active {
+  transition: all 0.25s ease;
+}
+.slide-enter-from {
+  opacity: 0;
+  transform: translateX(18px);
+}
+.slide-leave-to {
+  opacity: 0;
+  transform: translateX(-18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
