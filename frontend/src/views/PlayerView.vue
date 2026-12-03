@@ -110,7 +110,8 @@ const mode = computed(() => {
 // ---------- Video ----------
 const videoKey = computed(() => (active.value ? `ev-${active.value.id}` : `review-${mod.value.id}`));
 const progress = computed(() => videoProgress(videoKey.value));
-const unlocked = computed(() => mode.value === 'review' || mode.value === 'ready-exam');
+// Habilitación temporal: permitir buscar adelante durante la reproducción.
+const unlocked = computed(() => true);
 
 function onProgress(v: { watched: number; position: number; duration: number; played: number }) {
   const p = progress.value;
@@ -240,7 +241,7 @@ watch(() => mod.value.id, () => {
                 </span>
                 <span>
                   <span class="block font-semibold">{{ startLabel }}</span>
-                  <span class="block text-sm text-white/80">El video debe verse completo, sin adelantar.</span>
+                  <span class="block text-sm text-white/80">Puedes adelantar manualmente durante la reproducción.</span>
                 </span>
               </button>
             </template>
@@ -321,7 +322,7 @@ watch(() => mod.value.id, () => {
             <button v-else disabled class="btn !min-h-12 w-full border border-ink-200 bg-ink-50 text-ink-500 !opacity-100"><Lock :size="15" /> Evaluación bloqueada</button>
 
             <p v-if="mode === 'watching'" class="mt-3 flex gap-2 text-xs leading-5 text-ink-500">
-              <Info :size="14" class="mt-0.5 shrink-0" /> Puede pausar y retomar el video en esta pestaña; el avance se conserva.
+              <Info :size="14" class="mt-0.5 shrink-0" /> Puede pausar, retomar y adelantar el video manualmente; el avance se conserva en esta pestaña.
             </p>
             <p v-if="mode === 'start' && last && !last.passed" class="mt-3 text-xs leading-5 text-ink-600">
               Intento anterior: {{ last.score ?? 0 }} / 100. Cada intento nuevo requiere ver el video completo otra vez.
