@@ -3683,6 +3683,16 @@ def _require_available_module(db: Session, user_id: int, module_id: int) -> None
             detail="Este módulo ya fue acreditado y no se puede repetir.",
         )
 
+    _require_previous_modules_passed(statuses, module_id)
+
+    if not status["in_progress"] and status["attempts_remaining"] == 0:
+        raise HTTPException(
+            status_code=409,
+            detail="Has agotado los 3 intentos disponibles para este módulo.",
+        )
+
+
+def _require_previous_modules_passed(statuses: list[dict], module_id: int) -> None:
     if not all(
         module["passed"]
         for module in statuses
@@ -3692,13 +3702,6 @@ def _require_available_module(db: Session, user_id: int, module_id: int) -> None
             status_code=403,
             detail="Debes acreditar los módulos anteriores antes de continuar.",
         )
-
-    if not status["in_progress"] and status["attempts_remaining"] == 0:
-        raise HTTPException(
-            status_code=409,
-            detail="Has agotado los 3 intentos disponibles para este módulo.",
-        )
-
 
 def _require_active_evaluation(evaluation: Evaluation) -> None:
     if evaluation.voided_at is not None:
@@ -3867,7 +3870,10 @@ def get_current_evaluation(
     if module_id not in (1, 2, 3):
         raise HTTPException(status_code=400, detail="Módulo no válido.")
 
-    _require_available_module(db, current_user.id, module_id)
+    _require_previous_modules_passed(
+        _module_statuses_for_user(db, current_user.id),
+        module_id,
+    )
 
     evaluation = db.scalar(
         select(Evaluation)
