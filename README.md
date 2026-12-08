@@ -129,6 +129,12 @@ Reemplaza `frontend/public/curso-modulo1.mp4` por el video institucional real co
 - El avance sobrevive a una recarga de la página.
 - Persistencia de evaluación y respuestas en MySQL, calificación automática y registro de inicio/fin.
 
+## Encuesta de satisfacción
+
+Al acreditar todos los módulos de un curso se abre la encuesta (`/curso/<curso>/encuesta`), y la descarga de la constancia se habilita hasta enviarla. Los reactivos están en `frontend/src/data/survey.ts`.
+
+Por ahora es solo frontend: la respuesta se guarda en el navegador y no llega al servidor. Para conectarla hay que exponer `GET /api/surveys/status` y `POST /api/surveys`, exigir la encuesta en `POST /api/certificates/generate` y definir `VITE_SURVEY_API=true`. El contrato y los pasos están en el encabezado de `frontend/src/lib/survey.ts`.
+
 ## Correo: verificación y recuperación de contraseña
 
 El backend envía el código de verificación de registro (6 dígitos, vence en 10 minutos) y el enlace de recuperación de contraseña con la API institucional de correo:

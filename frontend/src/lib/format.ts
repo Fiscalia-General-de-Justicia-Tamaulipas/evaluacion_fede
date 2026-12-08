@@ -16,6 +16,11 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 }
 
+/** Fecha sin hora: «8 de diciembre de 2026». */
+export function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' }).format(new Date(iso));
+}
+
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso));
 }

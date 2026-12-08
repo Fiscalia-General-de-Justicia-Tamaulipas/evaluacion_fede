@@ -59,7 +59,8 @@ async function load() {
   phase.value = 'loading';
   error.value = '';
   try {
-    const [list, data] = await Promise.all([api.questions(mod.value.apiId), api.evaluations.current(mod.value.apiId)]);
+    // El avance se consulta aquí porque de él sale el número de intento.
+    const [list, data] = await Promise.all([api.questions(mod.value.apiId), api.evaluations.current(mod.value.apiId), refresh()]);
     const ev = data.has_evaluation ? data.evaluation : null;
     if (ev?.completed) return void router.replace({ name: 'result', params: params.value });
     // Sin intento abierto o sin video registrado: primero el video.
@@ -68,7 +69,9 @@ async function load() {
     questions.value = Array.isArray(list) ? list : [];
     if (!questions.value.length) throw new Error('El cuestionario de este módulo todavía no está disponible.');
     evaluationId.value = ev.id;
-    attempt.value = ev.attempt_number ?? (statusOf(mod.value.apiId)?.attempts || 1);
+    // El backend no envía `attempt_number` mientras el intento está abierto:
+    // es el siguiente a los ya concluidos (antes se mostraba «2 de 3» en el tercero).
+    attempt.value = ev.attempt_number ?? Math.min((statusOf(mod.value.apiId)?.attempts ?? 0) + 1, MAX_ATTEMPTS);
     answers.value = {};
     for (const a of ev.answers ?? []) answers.value[a.question_id] = a.option_id;
     applyOrder(ev.question_order ?? []);

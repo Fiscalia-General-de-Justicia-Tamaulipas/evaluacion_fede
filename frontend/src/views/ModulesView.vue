@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Award, Check, Copy, Download, LoaderCircle, Lock, RefreshCw, ShieldCheck } from '@lucide/vue';
+import { ArrowRight, Award, Check, Copy, Download, LoaderCircle, Lock, RefreshCw, ShieldCheck } from '@lucide/vue';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { api, type CertificateData } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useProgress } from '../lib/progress';
+import { useSurvey } from '../lib/survey';
+import { formatDay } from '../lib/format';
 import { formatCertificateFolio } from '../lib/certificate-format';
 import { roman } from '../lib/topics';
 import { MAX_ATTEMPTS, PASSING_SCORE } from '../data/catalog';
+import { surveyQuestions } from '../data/survey';
 import CourseHeader from '../components/CourseHeader.vue';
 import ModuleCard from '../components/ModuleCard.vue';
 import SectionHead from '../components/SectionHead.vue';
 import FieldError from '../components/auth/FieldError.vue';
+import SurveyLevel from '../components/survey/SurveyLevel.vue';
 
 const { course } = useCurrentCourse();
 const { isAuthenticated, fullName } = useAuth();
@@ -20,6 +24,29 @@ const { statusOf, loaded, loading, error, refresh } = useProgress();
 
 const passedCount = computed(() => course.value.modules.filter((m) => statusOf(m.apiId)?.passed).length);
 const allPassed = computed(() => isAuthenticated.value && loaded.value && passedCount.value === course.value.modules.length);
+
+// ---------- Encuesta de satisfacción: paso previo a la constancia ----------
+const survey = useSurvey(() => course.value.id);
+const surveyRoute = computed(() => ({ name: 'survey', params: { courseId: course.value.id } }));
+const surveyError = ref('');
+async function loadSurvey() {
+  surveyError.value = '';
+  try {
+    await survey.load();
+  } catch (e) {
+    surveyError.value = (e as Error).message;
+  }
+}
+watch(
+  allPassed,
+  (yes) => {
+    if (yes) void loadSurvey();
+  },
+  { immediate: true },
+);
+const surveyState = computed(() => (survey.completed.value ? 'respondida' : !allPassed.value ? 'bloqueada' : survey.started.value ? 'en-curso' : 'pendiente'));
+const surveyLabel = { respondida: 'Respondida', bloqueada: 'Bloqueada', 'en-curso': 'En curso', pendiente: 'Pendiente' };
+const canDownload = computed(() => allPassed.value && survey.completed.value);
 
 // ---------- Constancia ----------
 const generating = ref(false);
@@ -29,7 +56,7 @@ const copied = ref(false);
 const verifyUrl = computed(() => (certificate.value ? `${window.location.origin}/verificar/${encodeURIComponent(certificate.value.folio)}` : ''));
 
 async function generate() {
-  if (!allPassed.value || generating.value) return;
+  if (!canDownload.value || generating.value) return;
   generating.value = true;
   certError.value = '';
   try {
@@ -83,9 +110,53 @@ async function copyLink() {
         <ModuleCard v-for="m in course.modules" :key="m.id" v-reveal :course="course" :module="m" />
       </div>
 
+      <!-- Encuesta de satisfacción -->
+      <section id="encuesta" class="mt-20 scroll-mt-28">
+        <SectionHead number="02" label="Encuesta de satisfacción" />
+        <div class="mt-8 flex flex-col gap-6 border border-ink-200 bg-white p-7 sm:p-10 lg:flex-row lg:items-center lg:gap-10">
+          <!-- La escala de la encuesta, como emblema del paso -->
+          <SurveyLevel class="!h-14 !gap-1 *:!w-2.5" :solid="survey.completed.value" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-3">
+              <h2 class="font-serif text-2xl leading-snug font-semibold">Valore la capacitación</h2>
+              <span
+                class="tag"
+                :class="{
+                  'border-ink-900 bg-ink-900 text-white': surveyState === 'respondida',
+                  'border-dashed border-ink-300 text-ink-500': surveyState === 'bloqueada',
+                  'border-ink-900 text-ink-900': surveyState === 'en-curso',
+                  'border-ink-300 text-ink-600': surveyState === 'pendiente',
+                }"
+              >
+                {{ surveyLabel[surveyState] }}
+              </span>
+            </div>
+            <p class="mt-2 max-w-2xl text-[15px] leading-7 text-ink-600">
+              <template v-if="surveyState === 'respondida'">
+                {{ survey.submittedAt.value ? `La envió el ${formatDay(survey.submittedAt.value)}.` : 'Ya envió su valoración.' }}
+              </template>
+              <template v-else>
+                {{ surveyQuestions.length }} reactivos sobre el capacitador y el contenido, más un espacio para observaciones. Toma alrededor de dos minutos y es requisito
+                para emitir la constancia.
+              </template>
+            </p>
+            <FieldError v-if="surveyError" class="mt-4">
+              No se pudo consultar la encuesta. {{ surveyError }}
+              <button class="ml-1 underline underline-offset-2" @click="loadSurvey">Reintentar</button>
+            </FieldError>
+          </div>
+          <RouterLink v-if="surveyState === 'pendiente' || surveyState === 'en-curso'" :to="surveyRoute" class="btn-primary !min-h-12 shrink-0">
+            {{ surveyState === 'en-curso' ? 'Continuar encuesta' : 'Responder encuesta' }} <ArrowRight :size="16" />
+          </RouterLink>
+          <p v-else-if="surveyState === 'bloqueada'" class="flex shrink-0 items-center gap-2 border border-dashed border-ink-300 px-4 py-3 text-sm font-semibold text-ink-600">
+            <Lock :size="15" /> Se abre al acreditar los {{ course.modules.length }} módulos
+          </p>
+        </div>
+      </section>
+
       <!-- Constancia -->
       <section id="constancia" class="mt-20 scroll-mt-28">
-        <SectionHead number="02" label="Constancia" />
+        <SectionHead number="03" label="Constancia" />
         <div class="mt-8 grid grid-cols-[minmax(0,1fr)] overflow-hidden border border-ink-200 bg-white lg:grid-cols-[0.85fr_1.15fr]">
           <div class="relative isolate overflow-hidden bg-ink-900 p-7 text-white sm:p-10">
             <div class="bg-facets absolute inset-0 -z-10" />
@@ -93,13 +164,13 @@ async function copyLink() {
             <h2 class="mt-5 font-serif text-2xl leading-snug font-semibold !text-white sm:text-3xl">Constancia de acreditación</h2>
             <p class="mt-3 leading-7 text-white/85">
               Se emite en PDF con folio único y código QR para verificar su autenticidad en línea. Se requiere acreditar los
-              {{ course.modules.length }} módulos con al menos {{ PASSING_SCORE }} puntos.
+              {{ course.modules.length }} módulos con al menos {{ PASSING_SCORE }} puntos y responder la encuesta de satisfacción.
             </p>
           </div>
 
-          <div class="p-7 sm:p-10">
+          <div class="min-w-0 p-7 sm:p-10">
             <!-- Avance hacia la constancia -->
-            <ol class="grid gap-2">
+            <ol class="grid grid-cols-[minmax(0,1fr)] gap-2">
               <li v-for="m in course.modules" :key="m.id" class="flex items-center gap-4 border-b border-ink-100 pb-3">
                 <span
                   class="grid size-8 shrink-0 place-items-center border text-xs font-semibold"
@@ -113,9 +184,20 @@ async function copyLink() {
                   {{ statusOf(m.apiId)?.best_score != null ? `${statusOf(m.apiId)?.best_score} / 100` : '—' }}
                 </span>
               </li>
+              <li class="flex items-center gap-4 border-b border-ink-100 pb-3">
+                <span
+                  class="grid size-8 shrink-0 place-items-center border"
+                  :class="survey.completed.value ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-300 text-ink-600'"
+                >
+                  <Check v-if="survey.completed.value" :size="15" :stroke-width="2.5" />
+                  <SurveyLevel v-else class="!h-3 !gap-px *:!w-[3px]" />
+                </span>
+                <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">Encuesta de satisfacción</span>
+                <span class="shrink-0 text-sm text-ink-600">{{ survey.completed.value ? 'Respondida' : '—' }}</span>
+              </li>
             </ol>
 
-            <template v-if="allPassed">
+            <template v-if="canDownload">
               <p class="mt-6 leading-7 text-ink-700">
                 Se emitirá a nombre de <b class="text-ink-950">{{ fullName }}</b>, tal como lo registró en su cuenta.
               </p>
@@ -141,7 +223,11 @@ async function copyLink() {
             </template>
             <p v-else class="mt-6 flex gap-3 text-[15px] leading-7 text-ink-600">
               <Lock :size="17" class="mt-1 shrink-0 text-ink-500" />
-              <span v-if="isAuthenticated">
+              <span v-if="allPassed">
+                Acreditó los {{ course.modules.length }} módulos. Para descargar su constancia solo falta
+                <RouterLink :to="surveyRoute" class="font-semibold text-ink-950 underline underline-offset-4">responder la encuesta de satisfacción</RouterLink>.
+              </span>
+              <span v-else-if="isAuthenticated">
                 {{ passedCount }} de {{ course.modules.length }} módulos acreditados. La descarga se habilita al acreditar todos. Cada módulo admite {{ MAX_ATTEMPTS }} intentos.
               </span>
               <span v-else>Inicie sesión para consultar su avance y descargar su constancia.</span>

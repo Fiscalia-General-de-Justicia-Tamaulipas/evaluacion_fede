@@ -1,8 +1,9 @@
-import { computed, type Ref } from 'vue';
+import { computed, watch, type Ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { catalog, type Course } from '../data/catalog';
 import { useAuth } from '../lib/auth';
 import { stateOf, useProgress } from '../lib/progress';
+import { useSurvey } from '../lib/survey';
 
 /** Avance del curso según el backend y el siguiente paso para continuarlo. */
 export function useCourseProgress(course: Ref<Course>) {
@@ -21,11 +22,25 @@ export function useCourseProgress(course: Ref<Course>) {
       }),
   );
 
+  // Con el curso acreditado, la encuesta de satisfacción va antes de la constancia.
+  const survey = useSurvey(() => course.value.id);
+  watch(
+    () => isAuthenticated.value && finished.value,
+    (done) => {
+      if (done) void survey.load().catch(() => undefined);
+    },
+    { immediate: true },
+  );
+
   const next = computed<{ label: string; to: RouteLocationRaw }>(() => {
     const c = course.value;
     const pending = c.modules.find((m) => !statusOf(m.apiId)?.passed) ?? c.modules[0];
     const params = { courseId: c.id, moduleId: pending.id };
-    if (isAuthenticated.value && finished.value) return { label: 'Obtener constancia', to: { name: 'modules', params: { courseId: c.id }, hash: '#constancia' } };
+    if (isAuthenticated.value && finished.value) {
+      return survey.completed.value
+        ? { label: 'Obtener constancia', to: { name: 'modules', params: { courseId: c.id }, hash: '#constancia' } }
+        : { label: 'Responder encuesta', to: { name: 'survey', params: { courseId: c.id } } };
+    }
     const state = stateOf(statusOf(pending.apiId), isAuthenticated.value);
     if (state === 'agotado') return { label: 'Ver resultado', to: { name: 'result', params } };
     return { label: started.value ? 'Continuar curso' : 'Comenzar curso', to: { name: 'player', params } };

@@ -12,7 +12,7 @@ declare module 'vue-router' {
     auth?: boolean;
     /** Requiere acceso administrativo confirmado por el backend. */
     admin?: boolean;
-    /** Oculta la navegación para que el participante se concentre (examen). */
+    /** Oculta la navegación para que el participante se concentre (examen y encuesta). */
     focus?: boolean;
   }
 }
@@ -32,6 +32,12 @@ const router = createRouter({
     { path: '/verificar/:folio', name: 'verify', component: () => import('./views/VerifyView.vue'), meta: { title: 'Verificación de constancia' } },
     { path: '/curso/:courseId', name: 'course', component: () => import('./views/CourseView.vue'), meta: { title: 'Contenido temático' } },
     { path: '/curso/:courseId/modulos', name: 'modules', component: () => import('./views/ModulesView.vue'), meta: { title: 'Módulos' } },
+    {
+      path: '/curso/:courseId/encuesta',
+      name: 'survey',
+      component: () => import('./views/SurveyView.vue'),
+      meta: { title: 'Encuesta de satisfacción', auth: true, focus: true },
+    },
     { path: moduleRoute, name: 'player', component: () => import('./views/PlayerView.vue'), meta: { title: 'Video del módulo', auth: true } },
     {
       path: `${moduleRoute}/evaluacion`,

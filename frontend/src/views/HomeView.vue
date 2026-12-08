@@ -53,7 +53,7 @@ const steps = [
   { title: 'Registro', text: 'Cuenta personal con CURP y correo electrónico verificado. El nombre registrado es el que aparece en la constancia.' },
   { title: 'Video del módulo', text: 'Reproducción completa, sin adelantar. Puede pausarse y retomarse; el avance se conserva.' },
   { title: 'Evaluación', text: `Opción múltiple. Se acredita con ${PASSING_SCORE} de 100 puntos y hay ${MAX_ATTEMPTS} intentos; las respuestas se guardan al contestar.` },
-  { title: 'Constancia', text: 'Al acreditar todos los módulos, en orden, se descarga en PDF con folio y código QR verificable.' },
+  { title: 'Constancia', text: 'Al acreditar todos los módulos, en orden, y responder la encuesta de satisfacción, se descarga en PDF con folio y código QR verificable.' },
 ];
 
 // CPEUM, art. 41, base V, apartado A.
