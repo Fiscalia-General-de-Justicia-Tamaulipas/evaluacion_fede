@@ -5,6 +5,7 @@
 import { reactive, ref, watch } from 'vue';
 import { api, type ModuleStatus } from './api';
 import { useAuth } from './auth';
+import { MAX_ATTEMPTS } from '../data/catalog';
 
 const modules = ref<ModuleStatus[]>([]);
 const loaded = ref(false);
@@ -60,6 +61,18 @@ export function stateOf(s: ModuleStatus | undefined, authenticated: boolean): Mo
   if (s.attempts_remaining === 0) return 'agotado';
   if (!s.available) return 'bloqueado';
   return 'disponible';
+}
+
+/**
+ * Intentos utilizados, contando el que está abierto.
+ *
+ * El backend solo cuenta en `attempts` los intentos concluidos y no informa el
+ * número del intento en curso. Sin esta suma, durante el tercer intento la
+ * interfaz seguía mostrando «2 de 3».
+ */
+export function attemptsUsed(s: ModuleStatus | undefined): number {
+  if (!s) return 0;
+  return Math.min(s.attempts + (s.in_progress ? 1 : 0), MAX_ATTEMPTS);
 }
 
 export function useProgress() {

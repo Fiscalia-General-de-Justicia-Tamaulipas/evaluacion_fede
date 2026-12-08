@@ -92,7 +92,8 @@ export const catalog: Course[] = [
       'Crear una cuenta y verificar el correo electrónico.',
       'Reproducir completo el video de cada módulo.',
       `Obtener al menos ${PASSING_SCORE} de 100 puntos en la evaluación de cada módulo (máximo ${MAX_ATTEMPTS} intentos).`,
-      'Acreditar los módulos en orden. Al acreditar los tres se emite la constancia con folio y código QR.',
+      'Acreditar los módulos en orden.',
+      'Responder la encuesta de satisfacción del curso. Al enviarla se emite la constancia con folio y código QR.',
     ],
   },
 ];

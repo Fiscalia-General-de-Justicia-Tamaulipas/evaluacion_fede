@@ -17,7 +17,7 @@ import {
 } from '@lucide/vue';
 import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { api, type CurrentEvaluation } from '../lib/api';
-import { stateOf, useProgress, videoProgress } from '../lib/progress';
+import { attemptsUsed, stateOf, useProgress, videoProgress } from '../lib/progress';
 import { formatDuration, formatTime } from '../lib/format';
 import { roman } from '../lib/topics';
 import { MAX_ATTEMPTS, PASSING_SCORE } from '../data/catalog';
@@ -157,8 +157,9 @@ const watchedPct = computed(() => {
 });
 const remaining = computed(() => Math.max(progress.value.duration - progress.value.watched, 0));
 
-const attemptsUsed = computed(() => status.value?.attempts ?? 0);
-const startLabel = computed(() => (attemptsUsed.value > 0 ? `Nuevo intento (${Math.min(attemptsUsed.value + 1, MAX_ATTEMPTS)} de ${MAX_ATTEMPTS})` : 'Iniciar módulo'));
+// Aquí no hay intento abierto: el siguiente es el número de concluidos más uno.
+const attemptsDone = computed(() => status.value?.attempts ?? 0);
+const startLabel = computed(() => (attemptsDone.value > 0 ? `Nuevo intento (${Math.min(attemptsDone.value + 1, MAX_ATTEMPTS)} de ${MAX_ATTEMPTS})` : 'Iniciar módulo'));
 const examLabel = computed(() => (active.value && active.value.answered > 0 ? 'Continuar evaluación' : 'Presentar evaluación'));
 
 const tab = ref<'topics' | 'docs' | 'about'>('topics');
@@ -262,7 +263,7 @@ watch(() => mod.value.id, () => {
         <div class="card">
           <div class="flex items-center justify-between gap-3 border-b border-ink-200 bg-ink-900 px-6 py-4">
             <p class="kicker !text-white/85">Ruta del módulo</p>
-            <p v-if="status" class="text-xs font-semibold text-white/85 tabular-nums">Intentos: {{ status.attempts }} de {{ MAX_ATTEMPTS }}</p>
+            <p v-if="status" class="text-xs font-semibold text-white/85 tabular-nums">Intentos: {{ attemptsUsed(status) }} de {{ MAX_ATTEMPTS }}</p>
           </div>
 
           <div v-if="mode === 'watching' || mode === 'review'" class="px-6 pt-5">

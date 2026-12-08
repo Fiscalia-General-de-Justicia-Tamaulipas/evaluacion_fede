@@ -6,6 +6,7 @@ import { useCurrentCourse } from '../composables/useCurrentCourse';
 import { api, type CurrentEvaluation } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useProgress } from '../lib/progress';
+import { useSurvey } from '../lib/survey';
 import { roman } from '../lib/topics';
 import { MAX_ATTEMPTS, PASSING_SCORE } from '../data/catalog';
 import SealMark from '../components/SealMark.vue';
@@ -19,6 +20,8 @@ const params = computed(() => ({ courseId: course.value.id, moduleId: mod.value.
 const nextModule = computed(() => course.value.modules.find((m) => m.number === mod.value.number + 1));
 const status = computed(() => statusOf(mod.value.apiId));
 const allPassed = computed(() => course.value.modules.every((m) => statusOf(m.apiId)?.passed));
+// Con el curso acreditado, la encuesta de satisfacción va antes de la constancia.
+const survey = useSurvey(() => course.value.id);
 
 const phase = ref<'loading' | 'error' | 'ready'>('loading');
 const error = ref('');
@@ -34,6 +37,8 @@ async function load() {
     if (!ev) return void router.replace({ name: 'player', params: params.value });
     if (!ev.completed) return void router.replace({ name: ev.video_completed ? 'exam' : 'player', params: params.value });
     result.value = ev;
+    // Si la consulta falla, se ofrece la encuesta; ahí se vuelve a comprobar.
+    if (allPassed.value) await survey.load().catch(() => undefined);
     phase.value = 'ready';
   } catch (e) {
     error.value = (e as Error).message;
@@ -75,7 +80,8 @@ const print = () => window.print();
           {{ passed ? `Módulo ${roman(mod.number)} acreditado` : `Módulo ${roman(mod.number)} no acreditado` }}
         </h1>
         <p class="mx-auto mt-3 max-w-lg text-ink-600">
-          <template v-if="passed && allPassed">Acreditó los {{ course.modules.length }} módulos del curso. Ya puede descargar su constancia.</template>
+          <template v-if="passed && allPassed && survey.completed.value">Acreditó los {{ course.modules.length }} módulos del curso. Ya puede descargar su constancia.</template>
+          <template v-else-if="passed && allPassed">Acreditó los {{ course.modules.length }} módulos del curso. Responda la encuesta de satisfacción para obtener su constancia.</template>
           <template v-else-if="passed && nextModule">El Módulo {{ roman(nextModule.number) }} ya está disponible.</template>
           <template v-else-if="canRetry">Se requieren {{ PASSING_SCORE }} puntos. Le {{ remaining === 1 ? 'queda 1 intento' : `quedan ${remaining} intentos` }}; cada uno requiere ver el video otra vez.</template>
           <template v-else-if="!passed">Utilizó los {{ MAX_ATTEMPTS }} intentos disponibles para este módulo.</template>
@@ -141,8 +147,11 @@ const print = () => window.print();
       </article>
 
       <div class="mx-auto mt-8 flex max-w-3xl flex-col gap-3 sm:flex-row sm:justify-center print:hidden">
-        <RouterLink v-if="passed && allPassed" :to="{ name: 'modules', params: { courseId: course.id }, hash: '#constancia' }" class="btn-primary !min-h-12">
+        <RouterLink v-if="passed && allPassed && survey.completed.value" :to="{ name: 'modules', params: { courseId: course.id }, hash: '#constancia' }" class="btn-primary !min-h-12">
           <Award :size="16" /> Obtener constancia
+        </RouterLink>
+        <RouterLink v-else-if="passed && allPassed" :to="{ name: 'survey', params: { courseId: course.id } }" class="btn-primary !min-h-12">
+          Responder encuesta <ArrowRight :size="16" />
         </RouterLink>
         <RouterLink v-else-if="passed && nextModule" :to="{ name: 'player', params: { courseId: course.id, moduleId: nextModule.id } }" class="btn-primary !min-h-12">
           Continuar con el Módulo {{ roman(nextModule.number) }} <ArrowRight :size="16" />

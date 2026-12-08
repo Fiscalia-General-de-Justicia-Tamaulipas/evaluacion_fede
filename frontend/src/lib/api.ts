@@ -145,6 +145,17 @@ export type CertificateVerification = {
   course?: { name: string };
 };
 
+// ---------- Encuesta de satisfacción (rutas pendientes en el backend; ver lib/survey.ts) ----------
+export type SurveyAnswer = { question_id: string; value: 1 | 2 | 3 | 4 | 5 };
+export type SurveySubmission = {
+  /** Identificador del curso en el catálogo del frontend (data/catalog.ts). */
+  course_id: string;
+  survey_version: number;
+  answers: SurveyAnswer[];
+  comments: string | null;
+};
+export type SurveyStatus = { completed: boolean; submitted_at: string | null };
+
 // ---------- Administración ----------
 export type AdminUser = {
   id: number;
@@ -268,6 +279,11 @@ export const api = {
   certificates: {
     generate: () => request<CertificateData>('POST', '/certificates/generate'),
     verify: (folio: string) => request<CertificateVerification>('GET', `/certificates/verify/${q(folio)}`, undefined, false),
+  },
+  // Aún no existen en el backend. Solo se usan con VITE_SURVEY_API=true (lib/survey.ts).
+  surveys: {
+    status: (courseId: string) => request<SurveyStatus>('GET', `/surveys/status?course_id=${q(courseId)}`),
+    submit: (payload: SurveySubmission) => request<SurveyStatus>('POST', '/surveys', payload),
   },
   admin: {
     access: () => request<{ is_admin: boolean }>('GET', '/admin/access'),

@@ -4,7 +4,7 @@ dist/
 .vite/
 *.log
 manual_de_estudio/
-
+run-local.sh
 
 # Python / backend
 __pycache__/

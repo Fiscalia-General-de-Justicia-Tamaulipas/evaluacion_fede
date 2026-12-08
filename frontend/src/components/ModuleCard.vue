@@ -6,6 +6,7 @@ import { MAX_ATTEMPTS, PASSING_SCORE, type Course, type Module } from '../data/c
 import { useModuleAction } from '../composables/useModuleAction';
 import { useVideoDuration } from '../composables/useVideoDuration';
 import { formatDuration } from '../lib/format';
+import { attemptsUsed } from '../lib/progress';
 import { roman } from '../lib/topics';
 import StatusChip from './StatusChip.vue';
 import CourseCover from './CourseCover.vue';
@@ -41,7 +42,7 @@ const duration = useVideoDuration(props.module.video.src);
       <dl v-if="status" class="mb-6 grid grid-cols-2 divide-x divide-ink-200 border-y border-ink-200 text-sm">
         <div class="py-3 pr-4">
           <dt class="kicker">Intentos</dt>
-          <dd class="mt-1 font-semibold text-ink-950 tabular-nums">{{ status.attempts }} de {{ MAX_ATTEMPTS }}</dd>
+          <dd class="mt-1 font-semibold text-ink-950 tabular-nums">{{ attemptsUsed(status) }} de {{ MAX_ATTEMPTS }}</dd>
         </div>
         <div class="py-3 pl-4">
           <dt class="kicker">Mejor calificación</dt>
